@@ -1,6 +1,6 @@
 const models=[["Inventaire", ["categories", "produits", "entrepots", "stocks"]], ["Bibliothèque", ["editeurs", "livres", "auteurs", "contributions", "exemplaires"]], ["Gestion de projets", ["projets", "phases", "taches", "etiquettes", "classement"]], ["Catalogue musical", ["artistes", "albums", "pistes", "playlists", "selections"]], ["Recettes", ["recettes", "ingredients", "composition"]], ["Boutique", ["collections", "articles", "variantes", "commandes", "lignes"]]]
 const names=models.map(m=>m[0]),prices=[9,12,15,12,7,19],engines=['SQLite','MySQL','PostgreSQL']
-let serial=0,user='',cart={},total
+let serial=0,user='',cart={}
 const mark='<path fill-rule="evenodd" d="M12 5H43Q68 5 61 31Q56 55 31 55H1L8 22H24L20 41H33Q43 41 45 30Q48 19 39 19H9ZM69 5H99Q122 5 112 24L106 30Q119 51 92 55H58ZM82 17L80 25H94Q101 25 99 17ZM78 35L76 43H91Q99 43 96 35Z"/>'
 document.querySelector('strong').innerHTML='<svg class=brand viewBox="0 0 116 60" fill="#ff303d" aria-hidden="true">'+mark+'</svg><span>DB STOR<b class="brand-z">Z</b></span>'
 const symbols=[
@@ -33,10 +33,17 @@ const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const money=v=>v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'})
 const photo=x=>x.image?'<img class=cover src="'+esc(x.image)+'" alt="">':art(x.id%6)
 const find=id=>items.find(x=>x.id===Number(id))
-function show(t,s,wide=false){modal.classList.toggle('wide',wide);heading.textContent=t;panel.innerHTML=s;msg.textContent='';modal.showModal();modal.scrollTop=0;if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"none"}],{duration:210,easing:"ease-out"})}
+function show(t,s,wide=false){modal.classList.toggle('wide',wide);heading.textContent=t;panel.innerHTML=s;msg.textContent='';if(!modal.open)modal.showModal();modal.scrollTop=0;heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"none"}],{duration:210,easing:"ease-out"})}
 const label=e=>({MD:'Markdown (.md)',DB:'SQLite (.db)',SQLite:'SQLite (.sql)',MySQL:'MySQL (.sql)',PostgreSQL:'PostgreSQL (.sql)'})[e]||e
 let chosen=new URLSearchParams(location.search).get('format')||''
 const buyButton='<button type="button" class="red buyDisabled" disabled title="Commandes fermées">Acheter</button>'
+const lookupField=document.getElementById('lookup')
+const normalizeSearch=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+if(lookupField){
+ lookupField.value=new URLSearchParams(location.search).get('q')||''
+ document.getElementById('resetSearch').onclick=()=>{chosen='';lookupField.value='';render();lookupField.focus()}
+ document.getElementById('mobileFormat').onchange=e=>{chosen=e.target.value;render()}
+}
 let gridKey
 function render(){
  if(!document.getElementById('memberName'))return
@@ -45,16 +52,29 @@ function render(){
  const grid=document.getElementById('grid')
  if(!grid)return
  const filters=document.getElementById('filters'),matches=document.getElementById('matches')
- const q=document.getElementById('lookup').value.trim().toLowerCase()
- const visible=items.filter(x=>x.live&&Object.keys(x.formats).length&&x.name.toLowerCase().includes(q))
+ const q=normalizeSearch(lookupField.value).split(/\s+/)
+ const visible=items.filter(x=>{
+  const formats=Object.keys(x.formats)
+  if(!x.live||!formats.length)return false
+  const terms=normalizeSearch([x.name,...x.tables,...formats.map(label)].join(' '))
+  return q.every(word=>terms.includes(word))
+ })
  const options=[...new Set(visible.flatMap(x=>Object.keys(x.formats)))].sort()
  if(!options.includes(chosen))chosen=''
+ const params=new URLSearchParams()
+ if(chosen)params.set('format',chosen)
+ if(lookupField.value.trim())params.set('q',lookupField.value.trim())
+ const queryString=params.size?'?'+params:''
+ if(location.search!==queryString)history.replaceState(null,'','/shop'+queryString)
+ document.getElementById('resetSearch').hidden=!params.size
  const key=JSON.stringify([chosen,visible])
  if(gridKey===key)return
  gridKey=key
- history.replaceState(null,'',chosen?'/shop?format='+encodeURIComponent(chosen):'/shop')
+
  const byFormat=e=>visible.filter(x=>!e||Object.hasOwn(x.formats,e))
  filters.parentElement.hidden=!options.length
+ const mobile=document.getElementById('mobileFormat')
+ mobile.replaceChildren(...['',...options].map(e=>new Option((e?label(e):'Tous les formats')+' ('+byFormat(e).length+')',e,false,e===chosen)))
  filters.replaceChildren(...(options.length?['',...options]:[]).map(e=>{
   const button=document.createElement('button')
   button.innerHTML=esc(e?label(e):'Tous les formats')+' <span>'+byFormat(e).length+'</span>'
@@ -67,14 +87,19 @@ function render(){
  grid.innerHTML=results.map(x=>{
   const formats=Object.keys(x.formats)
   return `<article><div tabindex=0 role=button onclick="product(${x.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();product(${x.id})}"><figure>${photo(x)}<span>+</span></figure><div class=row>${esc(x.name)}<div>${money(x.price)}</div></div><small>${formats.length===1?esc(label(formats[0]))+' uniquement':formats.length+' formats au choix'+(chosen?' · '+esc(label(chosen)):'')}</small></div>${buyButton}</article>`
- }).join('')||'<p>Aucun produit disponible.</p>'
+ }).join('')||'<p>Aucun résultat. Essaie un autre nom ou efface les filtres.</p>'
 }
 function product(id){
  const x=find(id),formats=Object.keys(x.formats),single=formats.length===1
  const choice=single?'<p class="fixed">Format unique · '+esc(label(formats[0]))+'</p>':
  `<label>Format au choix<select id=engine>${formats.map(e=>'<option value="'+esc(e)+'" '+(chosen===e?'selected':'')+'>'+esc(label(e))+'</option>').join('')}</select></label>`
  show(x.name,photo(x)+`<h3>${money(x.price)}</h3><p>${esc(x.desc)}</p><p>${esc(x.tables.join(' · '))}</p>${choice}<button class=red id=addProduct>Ajouter au panier</button>${buyButton}`)
- document.getElementById('addProduct').onclick=()=>changeQty(id+':'+(single?formats[0]:document.getElementById('engine').value),1)
+ const add=document.getElementById('addProduct'),engine=document.getElementById('engine')
+ const key=()=>id+':'+(single?formats[0]:engine.value)
+ const update=()=>add.textContent=cart[key()]?'Déjà au panier · Voir le panier':'Ajouter au panier'
+ if(engine)engine.onchange=update
+ update()
+ add.onclick=()=>cart[key()]?basket():changeQty(key(),1)
 }
 async function memberCall(action,body){
  const res=await fetch('/member/'+action,body?{method:'POST',headers:{'Content-Type':'application/json','X-Store':'member'},body:JSON.stringify(body)}:{cache:'no-store'})
@@ -93,13 +118,19 @@ function setMember(data){
  document.getElementById('memberName').textContent=user||'Mon compte'
  render()
 }
+let updatingCart=false
 async function changeQty(k,d){
+ if(updatingCart)return
  if(!user)return account(false,k)
+ const controls=panel.querySelectorAll('button:enabled,select:enabled')
  try{
+ updatingCart=true
+ controls.forEach(c=>c.disabled=true)
  const result=await memberCall(d>0?'add':'remove',{item:k})
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)count.animate([{transform:'scale(1)'},{transform:'scale(1.45)'},{transform:'scale(1)'}],320)
  setMember({username:user,role:result.role,cart:result.cart});basket()
  }catch(e){msg.textContent=e.message}
+ finally{updatingCart=false;controls.forEach(c=>c.disabled=false)}
 }
 function account(create=false,pending=''){
  if(user){
@@ -108,8 +139,13 @@ function account(create=false,pending=''){
  signout.onclick=async()=>{try{await memberCall('logout',{});setMember({});modal.close()}catch(e){msg.textContent=e.message}}
  return
  }
- show(create?'Créer un compte':'Connexion',`<p>${pending?'Connecte-toi pour ajouter ce modèle à ton panier.':'Connecte-toi avec ton compte DB STORZ.'}</p><form id=auth><label>Pseudo<input autocomplete=username required pattern="[a-zA-Z0-9_]{3,24}" title="3 à 24 lettres sans accent, chiffres ou _" id=nick></label><label>Mot de passe<input autocomplete="${create?'new-password':'current-password'}" required type=password minlength=12 maxlength=128 placeholder="12 caractères minimum" id=pw></label><button class=red>${create?'Créer mon compte':'Connexion'}</button></form><button id=swap>${create?'Déjà inscrit ? Connexion':'Créer un compte'}</button>`)
- document.getElementById('swap').onclick=()=>account(!create,pending)
+ show(create?'Créer un compte':'Connexion',`<p>${pending==='basket'?'Connecte-toi pour retrouver ton panier.':pending?'Connecte-toi pour ajouter ce modèle à ton panier.':'Connecte-toi avec ton compte DB STORZ.'}</p><form id=auth><label>Pseudo (3 à 24 lettres, chiffres ou _)<input autocomplete=username required pattern="[a-zA-Z0-9_]{3,24}" title="3 à 24 lettres sans accent, chiffres ou _" id=nick maxlength=24></label><label>Mot de passe<input autocomplete="${create?'new-password':'current-password'}" required type=password minlength=12 maxlength=128 placeholder="12 à 128 caractères" id=pw></label><button class=red>${create?'Créer mon compte':'Connexion'}</button></form><button id=swap>${create?'Déjà inscrit ? Connexion':'Créer un compte'}</button>`)
+ document.getElementById('swap').onclick=()=>{
+ const previous=nick.value
+ account(!create,pending)
+ nick.value=previous
+ if(previous)pw.focus()
+ }
  auth.onsubmit=async ev=>{
  ev.preventDefault()
  const button=ev.target.querySelector('button');button.disabled=true
@@ -118,11 +154,22 @@ function account(create=false,pending=''){
  const profile=await memberCall('me')
  if(!profile.username)throw Error('Session indisponible. Vérifie que les cookies sont autorisés.')
  setMember(profile)
- if(isActivation())return activateOwner(profile);if(pending)await changeQty(pending,1);else modal.close()
+ if(isActivation())return activateOwner(profile);if(pending==='basket')basket();else if(pending)await changeQty(pending,1);else modal.close()
  }catch(e){msg.textContent=e.message}finally{button.disabled=false}
  }
 }
-function basket(){if(!user)return account();total=0;show('Panier',Object.keys(cart).map(k=>{let [id,e]=k.split(':'),x=find(id);total+=x.price;return `<p>${esc(x.name)} · ${e}</p><div class=row><button onclick="changeQty('${k}',-1)">Retirer</button>${money(x.price)}</div>`}).join('')+(Object.keys(cart).length?`<hr><h3>Total　${money(total)}</h3>${buyButton}<p>Les commandes sont actuellement fermées. Ton panier reste enregistré.</p><a href="/shop">Voir la boutique →</a>`:'<p>Ton panier est vide.</p>'+buyButton))}
+function basket(){
+ if(!user)return account(false,'basket')
+ const keys=Object.keys(cart)
+ const rows=keys.map(k=>{
+  const [id,e]=k.split(':'),x=find(id)
+  return `<div class=cartLine><div><h3>${esc(x.name)}</h3><small>${esc(label(e))}</small></div><div>${money(x.price)}<br><button data-remove="${esc(k)}" aria-label="Retirer ${esc(x.name)} ${esc(label(e))}">Retirer</button></div></div>`
+ }).join('')
+ const cents=keys.reduce((sum,k)=>sum+Math.round(find(k.split(':')[0]).price*100),0)
+ const back=lookupField?'<button class=continue onclick="modal.close()">Continuer ma sélection →</button>':'<a href="/shop">Explorer la boutique →</a>'
+ show('Panier',rows+(keys.length?`<h3 class=row>Total <span>${money(cents/100)}</span></h3>${buyButton}<p>Les commandes sont fermées. Ton panier reste enregistré.</p>`:'<p>Ton panier est vide.</p>'+buyButton)+back)
+ for(const button of panel.querySelectorAll('[data-remove]'))button.onclick=()=>changeQty(button.dataset.remove,-1)
+}
 async function api(action,body){
  let r=await fetch('/api?action='+action,action?{method:'POST',headers:{'X-Store':'admin'},body:body instanceof Blob?body:JSON.stringify(body)}:{cache:'no-store'})
  if(!r.ok)throw Error(({403:'Accès refusé ou session expirée. Rouvre Admin.',409:'Catalogue modifié ailleurs. Rouvre Admin pour actualiser.',400:'Vérifie les champs et les fichiers de données (25 Mo maximum).'})[r.status]||'Service indisponible. Réessaie.')

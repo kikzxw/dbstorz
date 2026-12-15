@@ -12,3 +12,38 @@ aside h2,#matches{font:600 16px Arial;letter-spacing:0;margin:0 0 18px}
 @media(max-width:760px){.steps,.layout{grid-template-columns:100%}.heading{flex-direction:column;align-items:stretch}.heading input{width:100%}#filters{flex-flow:row wrap;gap:6px}#filters button{background:#1b191a;padding:9px;font-size:12px}#matches{margin-top:12px}header>div{display:flex;align-items:center;flex-wrap:wrap}#hero p{max-width:90vw}}
 @media(max-width:440px){header strong span{display:none}header strong .brand{display:block;width:40px}header .manage{padding:6px;font-size:12px}}
 button.buyDisabled:disabled{display:block;width:100%;margin:12px 0 0;opacity:1;cursor:pointer;-webkit-text-fill-color:white}
+#memberName{max-width:clamp(90px,18vw,220px)}
+#mobileFormat{display:none}
+#shop .heading{margin-bottom:0}
+.availability{font-size:14px;color:#d9c7ca;margin:16px 0 26px}
+.summary{min-height:42px;margin-bottom:12px}
+#matches{margin:0}
+#resetSearch,.cartLine button{color:#ff858a;text-decoration:underline;text-underline-offset:4px}
+#shop article{display:flex;flex-direction:column}
+#shop article>[role=button]{flex:1}
+#shop article>[role=button]:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #ff8791;outline-offset:3px}
+#heading:focus{outline:none}
+#modal{overflow-wrap:anywhere;max-height:90dvh}
+#modal label{display:block;letter-spacing:normal;font:14px Arial;margin:12px 0}
+#modal input,#modal select{font-size:16px;cursor:auto}
+#modal select{cursor:pointer}
+#modal .continue{width:100%;margin-top:12px}
+.cartLine{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #343438;padding:14px 0}
+.cartLine h3{margin:0 0 6px}.cartLine small{color:#bbb}.cartLine>div:last-child{text-align:right;white-space:nowrap}
+.cartLine button{background:none;margin:0;padding:10px 0}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:760px){
+#filters,aside h2{display:none}
+#mobileFormat{display:block;width:100%;max-width:none;padding:12px;border-radius:8px;margin:0;font-size:16px}
+#shop .heading{padding-bottom:10px;gap:4px}
+#shop .heading h1{margin:10px 0}
+.availability{margin:12px 0}
+#lookup{font-size:16px}
+header button,header nav a{min-height:44px;display:inline-flex;align-items:center;gap:4px}
+header nav{padding:0}
+#hero{height:590px}
+#hero svg{height:39%}
+#memberName{max-width:95px}
+#modal{padding:18px}
+}
+@media(max-width:360px){#grid{grid-template-columns:1fr}#hero{height:610px}#hero p br{display:none}}
