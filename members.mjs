@@ -76,7 +76,7 @@ async function memberApi(req,env,u){
  return error('Les fichiers importés sont exclus de la simulation.',403)
  }
  const cart=async()=>(await query(db,'SELECT item FROM cart_items WHERE member_id=? ORDER BY item',m.id).all()).results.map(r=>r.item)
- const catalog=await env.BUCKET.get('catalog'),items=catalog?await catalog.json():defaults
+ const items=(await readCatalog(env.DB)).items
  if(action==='me'){
  const keys=await cart(),invalid=keys.filter(k=>!details(items,k))
  if(invalid.length)await query(db,'DELETE FROM cart_items WHERE member_id=? AND item IN (SELECT value FROM json_each(?))',m.id,JSON.stringify(invalid)).run()

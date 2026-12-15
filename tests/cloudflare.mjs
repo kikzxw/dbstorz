@@ -2,7 +2,7 @@ import { Miniflare,convertV4MiniflareOptions } from 'miniflare'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const admin=crypto.randomUUID()
-const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'dbstorz',modules:true,scriptPath:'worker/index.js',compatibilityDate:'2026-04-01',d1Databases:['DB'],r2Buckets:['BUCKET'],bindings:{MEMBER_PEPPER:crypto.randomUUID(),ADMIN_PASSWORD:admin}}]}))
+const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'dbstorz',modules:true,scriptPath:'worker/index.js',compatibilityDate:'2026-04-01',d1Databases:['DB'],kvNamespaces:['MEDIA'],bindings:{MEMBER_PEPPER:crypto.randomUUID(),ADMIN_PASSWORD:admin}}]}))
 const origin='https://store.example'
 const call=(path,cookie='',body,role='member')=>mf.dispatchFetch(origin+path,{method:body?'POST':'GET',headers:{cookie,origin,'X-Store':role},body:body?JSON.stringify(body):undefined})
 const post=(action,cookie,body={})=>call('/member/'+action,cookie,body)
@@ -39,9 +39,18 @@ try{
  assert.deepEqual((await (await call('/member/me',a)).json()).cart,[])
  assert.equal((await call('/api?action=save',a,{},'admin')).status,403)
  const adm=await cookie(await call('/api?action=login','',{pass:admin},'admin'))
+ const image=await mf.dispatchFetch(origin+'/api?action=jpg',{method:'POST',headers:{cookie:adm,origin,'X-Store':'admin'},body:new Uint8Array([255,216,255,217])})
+ assert.equal(image.status,200)
+ assert.equal((await call((await image.json()).url)).status,200)
  const items=initial.data;items[0].live=false
  assert.equal((await call('/api?action=save',adm,{items,version:''},'admin')).status,200)
  assert.equal((await (await call('/api')).json()).data.length,5)
  assert.equal((await post('add',a,{item})).status,400)
- console.log('OK · D1, R2, sessions, panier, commande simulée, téléchargements et admin')
+ const current=await (await call('/api',adm)).json()
+ assert.ok(current.admin)
+ assert.equal((await call('/api?action=save',adm,{items,version:current.version},'admin')).status,200)
+ assert.equal((await call('/api?action=save',adm,{items,version:current.version},'admin')).status,409)
+ await call('/api?action=logout',adm,{},'admin')
+ assert.equal((await (await call('/api',adm)).json()).admin,false)
+ console.log('OK · D1, KV, sessions, panier, commande simulée, téléchargements et admin')
 }finally{await mf.dispose()}

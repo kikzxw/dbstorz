@@ -1,6 +1,6 @@
 # DB STORZ sur Cloudflare Workers
 
-Ce projet utilise un Worker, une base Cloudflare D1 et un bucket R2 privé. Les achats sont simulés. Les modèles fournis peuvent être téléchargés après la simulation par le membre concerné. Les fichiers ajoutés dans le panneau admin restent privés, même après une simulation. Ne promets pas de livraison payante.
+Ce projet utilise un Worker, une base Cloudflare D1 et un espace Workers KV privé. Les achats sont simulés. Les modèles fournis peuvent être téléchargés après la simulation par le membre concerné. Les fichiers ajoutés dans le panneau admin restent privés, même après une simulation. Ne promets pas de livraison payante.
 
 ## 1. Configurer le poste
 
@@ -29,15 +29,9 @@ Après une inscription sur le site hébergé, vérifie le nombre de membres dans
 npx wrangler d1 execute DB --remote --command "SELECT COUNT(*) AS membres FROM members"
 ```
 
-## 3. Vérifier le stockage des produits
+## 3. Stockage des produits
 
-Active R2 dans le tableau de bord Cloudflare si nécessaire. Vérifie les conditions du compte avant d’activer un service facturé. Garde le bucket privé, sans URL publique. Si le bucket dbstore-files manque, crée-le avec cette commande.
-
-```bash
-npx wrangler r2 bucket create dbstore-files
-```
-
-Le nom du bucket doit correspondre à bucket_name et la liaison doit rester BUCKET. Le catalogue fourni est dans catalog.json. Les modifications de l’administration et les fichiers importés sont enregistrés dans R2. Un nouveau bucket ne récupère pas les données de l’ancienne boutique. Les comptes de démonstration de l’ancien navigateur doivent être recréés.
+D1 stocke le catalogue et les sessions admin dans store_state. Les images et fichiers sont enregistrés via la liaison MEDIA dans Workers KV. Wrangler peut créer cette ressource au déploiement. R2 est inutile. Seules les images sont accessibles directement. Les fichiers de démonstration sont intégrés au Worker.
 
 ## 4. Mettre à jour la configuration
 
@@ -54,7 +48,7 @@ Le dépôt est public. Garde les secrets dans Cloudflare. Ne publie pas de donn�
 
 ## 5. Relier GitHub à Cloudflare
 
-Dans Workers & Pages, crée un Worker depuis GitHub et autorise uniquement le dépôt dbstorz. Sélectionne main comme branche de production, la racine du dépôt comme dossier de travail et dbstorz comme nom. Choisis Node.js 24 ou 26 pour le build (variable NODE_VERSION si nécessaire). Utilise `npm run build` comme commande de compilation et `npx wrangler deploy` pour le déploiement. Désactive les builds de prévisualisation des autres branches pour éviter de partager les données de production. Vérifie les liaisons DB et BUCKET après le déploiement. Les comptes et l’administration restent bloqués tant que leurs secrets manquent.
+Dans Workers & Pages, crée un Worker depuis GitHub et autorise uniquement le dépôt dbstorz. Sélectionne main comme branche de production, la racine du dépôt comme dossier de travail et dbstorz comme nom. Choisis Node.js 24 ou 26 pour le build (variable NODE_VERSION si nécessaire). Utilise `npm run build` comme commande de compilation et `npx wrangler deploy` pour le déploiement. Désactive les builds de prévisualisation des autres branches pour éviter de partager les données de production. Vérifie les liaisons DB et MEDIA après le déploiement. Les comptes et l’administration restent bloqués tant que leurs secrets manquent.
 
 ## 6. Configurer les secrets du Worker
 
@@ -85,7 +79,7 @@ Crée un fichier .dev.vars ignoré par Git avec une ligne MEMBER_PEPPER= suivie 
 ## Documentation
 
 - [Cloudflare D1](https://developers.cloudflare.com/d1/get-started/) et [migrations](https://developers.cloudflare.com/d1/reference/migrations/)
-- [Création du bucket R2](https://developers.cloudflare.com/r2/buckets/create-buckets/)
+- [Limites de Workers KV](https://developers.cloudflare.com/kv/platform/limits/)
 - [Dépôt GitHub existant en local](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
 - [Intégration GitHub](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/) et [paramètres Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
 - [Secrets](https://developers.cloudflare.com/workers/configuration/secrets/) et [limites](https://developers.cloudflare.com/workers/platform/limits/)
