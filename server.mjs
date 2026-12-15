@@ -29,7 +29,8 @@ async function readCatalog(db){
 export default {async fetch(req,env){
  const u=new URL(req.url),path=['/','/activation','/activation/'].includes(u.pathname)?'/index.html':(/^\/admin\/?$/.test(u.pathname)?'/console.html':u.pathname)
  if(/^\/shop\/?$/.test(path))return new Response(files['/shop.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}})
- if(path==='/simulation'||path==='/simulation/')return new Response(files['/simulation.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}})
+ if(["/simulation.html","/simulation.css","/simulation.js"].includes(path))return Response.redirect(new URL(path.replace("simulation","achat"),u),301)
+ if(path==='/simulation'||path==='/simulation/')return new Response(files['/achat.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}})
  if(path==='/simulation.svg')return new Response(files[path],{headers:{'Content-Type':'image/svg+xml;charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'none'"}})
  if(path==='/merci'||path==='/commandes'){
  return new Response(files['/receipt.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}})

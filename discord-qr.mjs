@@ -1,7 +1,7 @@
-// After editing discord.json, run node discord-qr.mjs with qrencode installed.
+// After editing adresse.json, run node discord-qr.mjs with qrencode installed.
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync} from 'node:fs'
-const urls=JSON.parse(readFileSync('discord.json','utf8'))
+const urls=JSON.parse(readFileSync('adresse.json','utf8'))
 if(urls.length!==3)throw Error('Trois emplacements requis')
 const data=urls.map(url=>{
  if(!url)return null

@@ -21,4 +21,9 @@ assert.match(await notice.text(),/Merci pour le test/)
 const servers=await page('/simulation')
 assert.equal(servers.match(/role="tab"/g).length,3)
 const invitations=JSON.parse((await page('/invitations.js')).split('const invitations=')[1])
-assert.deepEqual(invitations.map(i=>i?.url??null),JSON.parse(fs.readFileSync('discord.json','utf8')))
+assert.deepEqual(invitations.map(i=>i?.url??null),JSON.parse(fs.readFileSync('adresse.json','utf8')))
+assert.equal(await page('/achat.html'),servers)
+for(const ext of ['css','js']){
+ assert.ok(servers.includes('/achat.'+ext))
+ assert.ok((await page('/achat.'+ext)).length>100)
+}
