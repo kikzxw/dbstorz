@@ -1,0 +1,12 @@
+{
+  "name": "dbstore",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": {"command":"node compile.mjs","watch_dir":["source","server.mjs","members.mjs","templates.json","catalog.json"]},
+  "d1_databases": [
+    {"binding":"DB","database_name":"dbstore-members","database_id":"00000000-0000-0000-0000-000000000000","migrations_dir":"migrations"}
+  ],
+  "r2_buckets": [{"binding":"BUCKET","bucket_name":"dbstore-files"}]
+}

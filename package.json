@@ -1,0 +1,15 @@
+{
+  "devDependencies": {
+    "wrangler": "4.173.1",
+    "miniflare": "5.20261208.1"
+  },
+  "name": "dbstore",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node compile.mjs",
+    "test": "node --check source/shop.js && node compile.mjs && node tests/catalogue.mjs && node tests/cloudflare.mjs",
+    "dev": "wrangler dev",
+    "check": "wrangler deploy --dry-run"
+  }
+}

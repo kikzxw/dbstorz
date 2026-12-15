@@ -1,0 +1,100 @@
+const sessionCookie='__Host-dbmember'
+const hex=bytes=>Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')
+const sha=async value=>hex(await crypto.subtle.digest('SHA-256',enc.encode(value)))
+const equal=(a,b)=>{if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
+const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
+const error=(message,status=400)=>json({message},status)
+const query=(db,sql,...args)=>db.prepare(sql).bind(...args)
+const withCookie=(name,token,seconds)=>new Response('{}',{headers:{'Cache-Control':'no-store','Set-Cookie':name+'='+token+'; Path=/; Max-Age='+seconds+'; HttpOnly; Secure; SameSite=Lax'}})
+async function allowed(req,db){
+ const now=Math.floor(Date.now()/1000),bucket=Math.floor(now/600)
+ const key=await sha((req.headers.get('CF-Connecting-IP')||'local')+':'+bucket)
+ const result=await query(db,'INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=attempts+1 RETURNING attempts',key,600*(bucket+1)).first()
+ if(result.attempts===1)await db.batch([query(db,'DELETE FROM attempts WHERE expires_at<=?',now),query(db,'DELETE FROM sessions WHERE expires_at<=?',now)])
+ return result.attempts<=20
+}
+async function member(req,db){
+ const token=req.headers.get('Cookie')?.match(/(?:^|; *)__Host-dbmember=([0-9a-f]{64})(?:;|$)/)?.[1]
+ if(!token)return null
+ return query(db,'SELECT m.id,m.username,s.token_hash FROM sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>unixepoch()',await sha(token)).first()
+}
+async function authenticate(req,env,action){
+ const db=env.DB
+ if(!env.MEMBER_PEPPER||env.MEMBER_PEPPER.length<32)return error('Accès membres non configuré.',503)
+ if(!await allowed(req,db))return error('Trop de tentatives. Réessaie dans dix minutes.',429)
+ const {username,password}=await req.json()
+ if(typeof username!=='string'||!/^[a-zA-Z0-9_]{3,24}$/.test(username)||typeof password!=='string'||password.length<12||password.length>128)return error('Pseudo de 3 à 24 caractères et mot de passe de 12 à 128 caractères requis.')
+ const name=username.toLowerCase(),row=await query(db,'SELECT * FROM members WHERE username=?',name).first()
+ const salt=row?.salt||random()
+ const key=await crypto.subtle.importKey('raw',enc.encode(env.MEMBER_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+ const secret=hex(await crypto.subtle.sign('HMAC',key,enc.encode(password)))
+ const hash=await derive(salt,secret)
+ let id
+ if(action==='register'){
+ const created=await query(db,'INSERT INTO members(username,salt,password_hash) VALUES(?,?,?) ON CONFLICT(username) DO NOTHING RETURNING id',name,salt,hash).first()
+ if(!created)return error('Ce pseudo est indisponible.',409)
+ id=created.id
+ }else{
+ if(!row||!equal(hash,row.password_hash))return error('Identifiants incorrects.',401)
+ id=row.id
+ }
+ const old=await member(req,db)
+ if(old)await query(db,'DELETE FROM sessions WHERE token_hash=?',old.token_hash).run()
+ const token=random()
+ await query(db,'INSERT INTO sessions VALUES(?,?,unixepoch()+604800)',await sha(token),id).run()
+ return withCookie(sessionCookie,token,604800)
+}
+function details(items,k){
+ if(typeof k!=='string'||!/^\d{1,16}:[a-zA-Z0-9_-]{1,24}$/.test(k))return null
+ const [id,e]=k.split(':'),x=items.find(a=>a.live&&String(a.id)===id)
+ if(!x||!Object.hasOwn(x.formats,e))return null
+ const url=x.formats[e]
+ const paths=url.startsWith('/base-')&&['CSV','TSV'].includes(e)?Object.keys(binary).filter(p=>p.startsWith(url.split('.')[0]+'.')&&p.endsWith('.'+e.toLowerCase())):[url]
+ return {price:Math.round(x.price*100),paths}
+}
+async function memberApi(req,env,u){
+ const db=env.DB,action=u.pathname.slice(8)
+ if(action!=='me'&&action!=='download'&&(req.method!=='POST'||req.headers.get('Origin')!==u.origin||req.headers.get('X-Store')!=='member'))return error('Requête refusée.',403)
+ if(['register','login'].includes(action))return authenticate(req,env,action)
+ const m=await member(req,db)
+ if(!m)return action==='me'?json({username:'',cart:[]}):error('Connecte-toi pour continuer.',401)
+ if(action==='logout'){
+ await query(db,'DELETE FROM sessions WHERE token_hash=?',m.token_hash).run()
+ return withCookie(sessionCookie,'',0)
+ }
+ if(action==='download'){
+ const path=u.searchParams.get('file'),order=await query(db,'SELECT files FROM demo_orders WHERE member_id=? AND id=?',m.id,u.searchParams.get('order')||'').first()
+ if(!order||!JSON.parse(order.files).includes(path))return error('Fichier indisponible.',403)
+ const headers={'Content-Type':'application/octet-stream','Content-Disposition':'attachment','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
+ if(Object.hasOwn(binary,path))return new Response(Uint8Array.from(atob(binary[path]),c=>c.charCodeAt(0)),{headers})
+ if(Object.hasOwn(files,path)&&path.endsWith('.sql'))return new Response(files[path],{headers})
+ return error('Les fichiers importés sont exclus de la simulation.',403)
+ }
+ const cart=async()=>(await query(db,'SELECT item FROM cart_items WHERE member_id=? ORDER BY item',m.id).all()).results.map(r=>r.item)
+ const catalog=await env.BUCKET.get('catalog'),items=catalog?await catalog.json():defaults
+ if(action==='me'){
+ const keys=await cart(),invalid=keys.filter(k=>!details(items,k))
+ if(invalid.length)await query(db,'DELETE FROM cart_items WHERE member_id=? AND item IN (SELECT value FROM json_each(?))',m.id,JSON.stringify(invalid)).run()
+ return json({username:m.username,cart:keys.filter(k=>!invalid.includes(k))})
+ }
+ const body=await req.json()
+ if(action==='add'||action==='remove'){
+ if(action==='add'){
+ if(!details(items,body.item))return error('Produit ou format indisponible.')
+ if((await cart()).length>=50)return error('Panier limité à 50 articles.')
+ await query(db,'INSERT OR IGNORE INTO cart_items VALUES(?,?)',m.id,body.item).run()
+ }else await query(db,'DELETE FROM cart_items WHERE member_id=? AND item=?',m.id,String(body.item)).run()
+ return json({cart:await cart()})
+ }
+ if(action==='checkout'){
+ const keys=await cart(),lines=keys.map(k=>details(items,k))
+ if(!keys.length||keys.length>50||lines.some(x=>!x)||JSON.stringify(keys)!==JSON.stringify(body.items)||lines.reduce((s,x)=>s+x.price,0)!==body.cents)return error('Panier modifié. Actualise la page.',409)
+ const paths=lines.flatMap(x=>x.paths)
+ if(paths.some(p=>p.startsWith('/media/')))return error('Les fichiers importés ne sont pas distribués en mode démo.',403)
+ const id=crypto.randomUUID()
+ const inserted=await query(db,'INSERT INTO demo_orders(id,member_id,total_cents,files) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM cart_items WHERE member_id=?)=? AND (SELECT COUNT(*) FROM cart_items WHERE member_id=? AND item IN (SELECT value FROM json_each(?)))=? RETURNING id',id,m.id,body.cents,JSON.stringify(paths),m.id,keys.length,m.id,JSON.stringify(keys),keys.length).first()
+ if(!inserted)return error('Panier modifié.',409)
+ return json({order:id})
+ }
+ return error('Action inconnue.',404)
+}

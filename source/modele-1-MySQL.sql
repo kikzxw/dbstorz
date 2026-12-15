@@ -1,0 +1,34 @@
+-- DB STORE / Bibliothèque / MySQL
+
+CREATE TABLE editeurs (
+  id INTEGER AUTO_INCREMENT PRIMARY KEY,
+  nom TEXT NOT NULL
+);
+
+CREATE TABLE livres (
+  id INTEGER AUTO_INCREMENT PRIMARY KEY,
+  titre TEXT NOT NULL,
+  isbn TEXT NOT NULL,
+  editeurs_id INTEGER NOT NULL,
+  FOREIGN KEY (editeurs_id) REFERENCES editeurs(id)
+);
+
+CREATE TABLE auteurs (
+  id INTEGER AUTO_INCREMENT PRIMARY KEY,
+  nom TEXT NOT NULL
+);
+
+CREATE TABLE contributions (
+  id INTEGER AUTO_INCREMENT PRIMARY KEY,
+  livres_id INTEGER NOT NULL,
+  auteurs_id INTEGER NOT NULL,
+  FOREIGN KEY (livres_id) REFERENCES livres(id),
+  FOREIGN KEY (auteurs_id) REFERENCES auteurs(id)
+);
+
+CREATE TABLE exemplaires (
+  id INTEGER AUTO_INCREMENT PRIMARY KEY,
+  livres_id INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  FOREIGN KEY (livres_id) REFERENCES livres(id)
+);
