@@ -12,7 +12,7 @@
       "date_inventaire"
     ],
     "price": 1,
-    "desc": "Inventaire de démonstration avec 100 articles fictifs, 10 catégories et 7 colonnes. CSV UTF-8 séparé par des points-virgules, prêt à ouvrir dans Excel ou LibreOffice.",
+    "desc": "Inventaire de démonstration avec 100 articles fictifs, 10 catégories et 7 colonnes. CSV UTF-8 séparé par des points-virgules, prêt à ouvrir dans un tableur.",
     "image": "",
     "live": true,
     "formats": {
@@ -35,14 +35,18 @@
     "formats": {
       "CSV": "/base-0.categories.csv",
       "JSON": "/base-0.json",
-      "XLSX": "/base-0.xlsx",
       "DB": "/base-0.db",
       "TSV": "/base-0.categories.tsv",
       "XML": "/base-0.xml",
       "YAML": "/base-0.yaml",
       "SQLite": "/modele-0-SQLite.sql",
       "MySQL": "/modele-0-MySQL.sql",
-      "PostgreSQL": "/modele-0-PostgreSQL.sql"
+      "PostgreSQL": "/modele-0-PostgreSQL.sql",
+      "JSONL": "/base-0.jsonl",
+      "TOML": "/base-0.toml",
+      "INI": "/base-0.ini",
+      "MD": "/base-0.md",
+      "TXT": "/base-0.txt"
     }
   },
   {
@@ -62,14 +66,18 @@
     "formats": {
       "CSV": "/base-1.editeurs.csv",
       "JSON": "/base-1.json",
-      "XLSX": "/base-1.xlsx",
       "DB": "/base-1.db",
       "TSV": "/base-1.editeurs.tsv",
       "XML": "/base-1.xml",
       "YAML": "/base-1.yaml",
       "SQLite": "/modele-1-SQLite.sql",
       "MySQL": "/modele-1-MySQL.sql",
-      "PostgreSQL": "/modele-1-PostgreSQL.sql"
+      "PostgreSQL": "/modele-1-PostgreSQL.sql",
+      "JSONL": "/base-1.jsonl",
+      "TOML": "/base-1.toml",
+      "INI": "/base-1.ini",
+      "MD": "/base-1.md",
+      "TXT": "/base-1.txt"
     }
   },
   {
@@ -89,14 +97,18 @@
     "formats": {
       "CSV": "/base-2.projets.csv",
       "JSON": "/base-2.json",
-      "XLSX": "/base-2.xlsx",
       "DB": "/base-2.db",
       "TSV": "/base-2.projets.tsv",
       "XML": "/base-2.xml",
       "YAML": "/base-2.yaml",
       "SQLite": "/modele-2-SQLite.sql",
       "MySQL": "/modele-2-MySQL.sql",
-      "PostgreSQL": "/modele-2-PostgreSQL.sql"
+      "PostgreSQL": "/modele-2-PostgreSQL.sql",
+      "JSONL": "/base-2.jsonl",
+      "TOML": "/base-2.toml",
+      "INI": "/base-2.ini",
+      "MD": "/base-2.md",
+      "TXT": "/base-2.txt"
     }
   },
   {
@@ -116,14 +128,18 @@
     "formats": {
       "CSV": "/base-3.artistes.csv",
       "JSON": "/base-3.json",
-      "XLSX": "/base-3.xlsx",
       "DB": "/base-3.db",
       "TSV": "/base-3.artistes.tsv",
       "XML": "/base-3.xml",
       "YAML": "/base-3.yaml",
       "SQLite": "/modele-3-SQLite.sql",
       "MySQL": "/modele-3-MySQL.sql",
-      "PostgreSQL": "/modele-3-PostgreSQL.sql"
+      "PostgreSQL": "/modele-3-PostgreSQL.sql",
+      "JSONL": "/base-3.jsonl",
+      "TOML": "/base-3.toml",
+      "INI": "/base-3.ini",
+      "MD": "/base-3.md",
+      "TXT": "/base-3.txt"
     }
   },
   {
@@ -141,14 +157,18 @@
     "formats": {
       "CSV": "/base-4.recettes.csv",
       "JSON": "/base-4.json",
-      "XLSX": "/base-4.xlsx",
       "DB": "/base-4.db",
       "TSV": "/base-4.recettes.tsv",
       "XML": "/base-4.xml",
       "YAML": "/base-4.yaml",
       "SQLite": "/modele-4-SQLite.sql",
       "MySQL": "/modele-4-MySQL.sql",
-      "PostgreSQL": "/modele-4-PostgreSQL.sql"
+      "PostgreSQL": "/modele-4-PostgreSQL.sql",
+      "JSONL": "/base-4.jsonl",
+      "TOML": "/base-4.toml",
+      "INI": "/base-4.ini",
+      "MD": "/base-4.md",
+      "TXT": "/base-4.txt"
     }
   },
   {
@@ -168,14 +188,18 @@
     "formats": {
       "CSV": "/base-5.collections.csv",
       "JSON": "/base-5.json",
-      "XLSX": "/base-5.xlsx",
       "DB": "/base-5.db",
       "TSV": "/base-5.collections.tsv",
       "XML": "/base-5.xml",
       "YAML": "/base-5.yaml",
       "SQLite": "/modele-5-SQLite.sql",
       "MySQL": "/modele-5-MySQL.sql",
-      "PostgreSQL": "/modele-5-PostgreSQL.sql"
+      "PostgreSQL": "/modele-5-PostgreSQL.sql",
+      "JSONL": "/base-5.jsonl",
+      "TOML": "/base-5.toml",
+      "INI": "/base-5.ini",
+      "MD": "/base-5.md",
+      "TXT": "/base-5.txt"
     }
   }
 ]

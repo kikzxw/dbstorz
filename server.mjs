@@ -10,6 +10,15 @@ async function readCatalog(db){
  const row=await db.prepare("SELECT value,version FROM store_state WHERE key='catalog'").first()
  if(!row)return {items:defaults,version:''}
  const stored=JSON.parse(row.value)
+ for(const x of (Array.isArray(stored)?stored:stored.products)){
+  const bundled=defaults.find(d=>d.id===x.id)
+  if(x.formats.XLSX==='/base-'+x.id+'.xlsx'&&bundled&&x.formats.JSON===bundled.formats.JSON){
+   for(const e of ['JSONL','TOML','INI','MD','TXT'])x.formats[e]??=bundled.formats[e]
+  }
+  for(const e of Object.keys(x.formats))if(/^xls[xbm]?$/i.test(e))delete x.formats[e]
+  if((x.live&&!Object.keys(x.formats).length))x.live=false
+  if(x.id===990001)x.desc=x.desc?.replace('Excel ou LibreOffice','un tableur')
+ }
  // Only the pre-demo catalogue is a bare array. Respect deletions after the first save.
  if(!Array.isArray(stored))return {items:stored.products,version:row.version}
  const test=defaults.find(x=>x.id===990001)
@@ -19,6 +28,7 @@ async function readCatalog(db){
 
 export default {async fetch(req,env){
  const u=new URL(req.url),path=['/','/activation','/activation/'].includes(u.pathname)?'/index.html':(/^\/admin\/?$/.test(u.pathname)?'/console.html':u.pathname)
+ if(/^\/shop\/?$/.test(path))return new Response(files['/shop.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}})
  if(path==='/merci'||path==='/commandes'){
  return new Response(files['/receipt.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}})
  }
@@ -60,7 +70,7 @@ export default {async fetch(req,env){
  if(action==='save'){
  const {items,version}=await req.json()
  if(version!==(currentVersion))return json({},409)
- if(!Array.isArray(items)||items.length>500||items.some(x=>!Number.isSafeInteger(x.id)||!x.name?.trim()||!Number.isFinite(x.price)||x.price<0||!Array.isArray(x.tables)||x.image&&!/^\/media\/[a-f0-9-]+\.jpg$/.test(x.image)||!Object.keys(x.formats).length||Object.entries(x.formats).some(([k,v])=>!/^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$/.test(k)||typeof v!=='string'||(!Object.hasOwn(binary,v)&&!/^\/(media\/[a-f0-9-]+\.(sql|bin)|modele-[0-5]-(SQLite|MySQL|PostgreSQL)\.sql)$/.test(v)))))return json({},400)
+ if(!Array.isArray(items)||items.length>500||items.some(x=>!Number.isSafeInteger(x.id)||!x.name?.trim()||!Number.isFinite(x.price)||x.price<0||!Array.isArray(x.tables)||x.image&&!/^\/media\/[a-f0-9-]+\.jpg$/.test(x.image)||(x.live&&!Object.keys(x.formats).length)||Object.entries(x.formats).some(([k,v])=>/^xls[xbm]?$/i.test(k)||/\.xls[xbm]?$/i.test(v)||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$/.test(k)||typeof v!=='string'||(!Object.hasOwn(binary,v)&&!/^\/(media\/[a-f0-9-]+\.(sql|bin)|modele-[0-5]-(SQLite|MySQL|PostgreSQL)\.sql)$/.test(v)))))return json({},400)
  const next=crypto.randomUUID(),value=JSON.stringify({products:items})
  if(enc.encode(value).length>1800000)return json({},400)
  const result=version?

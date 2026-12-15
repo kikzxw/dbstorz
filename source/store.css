@@ -1,0 +1,13 @@
+header nav{display:flex;gap:26px}nav [aria-current]{color:#ff5059}nav [aria-current]:after{transform:scaleX(1)}
+.steps,.layout{display:grid;gap:3vw}.steps{grid-template-columns:repeat(3,1fr);margin:32px 0}.steps>div{border-top:1px solid #423036;padding-top:24px}
+.steps small,.heading small{color:#ff5863}.steps h3{margin:18px 0 0;font-size:22px;letter-spacing:-.04em}
+.layout{grid-template-columns:210px minmax(0,1fr)}.heading{border-bottom:1px solid #30272a;margin-bottom:32px;padding-bottom:24px;background:radial-gradient(ellipse at 38% 120%,#55081055,transparent 58%)}
+.heading h1{font-size:clamp(48px,6vw,88px);line-height:1}.heading input{cursor:text;border:1px solid #383338;background:#141315;border-radius:8px;width:min(320px,100%);padding:16px}
+aside h2,#matches{font:600 16px Arial;letter-spacing:0;margin:0 0 18px}
+#filters{display:flex;flex-direction:column;gap:4px}#filters button{display:flex;justify-content:space-between;align-items:center;gap:10px;border-radius:7px;color:#ccc;font-size:14px}
+#filters span{font:12px monospace;opacity:.8}#filters button:hover{background:#21191b}#filters [aria-pressed=true],#filters button[aria-pressed=true]:hover{background:#c6192b;color:white}
+#shop article{min-width:0;overflow-wrap:anywhere}#shop figure{border:1px solid #332a2e;border-radius:12px}#shop figure img{width:100%;aspect-ratio:500/390;object-fit:cover}#shop article .row{flex-wrap:wrap}
+.fixed{background:#27171a;color:#ff9097;padding:14px;border:1px solid #542328;border-radius:6px}
+@media(max-width:1050px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}header{flex-wrap:wrap;height:auto;padding-block:12px}header nav{order:3;justify-content:center;width:100%;padding:10px 0}}
+@media(max-width:760px){.steps,.layout{grid-template-columns:100%}.heading{flex-direction:column;align-items:stretch}.heading input{width:100%}#filters{flex-flow:row wrap;gap:6px}#filters button{background:#1b191a;padding:9px;font-size:12px}#matches{margin-top:12px}header>div{display:flex;align-items:center;flex-wrap:wrap}#hero p{max-width:90vw}}
+@media(max-width:440px){header strong span{display:none}header strong .brand{display:block;width:40px}header .manage{padding:6px;font-size:12px}}

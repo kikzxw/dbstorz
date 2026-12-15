@@ -27,28 +27,52 @@ ${i===2?(big?`<g fill="white" transform="translate(160 -40) skewX(-17) scale(1.6
 return `<svg viewBox="0 0 500 390" aria-hidden="true"><defs>${grad('face','6a202d 231720 08090f 170b13 610910')}${grad('edge','4c0c14 15070c 07070b 301219 06070b 13070c 710f1d')}${grad('rim','ff2038 ffb1ab 81111a ff5863 fff1ef e91c31')}</defs>
 <g class="stack">${layer(246,0)}${layer(182,1)}${layer(118,2)}</g></svg>`}
 document.getElementById('hero')?.insertAdjacentHTML('beforeend',art(6))
-function filterBy(v){cat.value=v;render()}
+if(location.hash==='#shop')location.replace('/shop')
 let items=[],state={}
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const money=v=>v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'})
 const photo=x=>x.image?'<img class=cover src="'+esc(x.image)+'" alt="">':art(x.id%6)
 const find=id=>items.find(x=>x.id===Number(id))
 function show(t,s,wide=false){modal.classList.toggle('wide',wide);heading.textContent=t;panel.innerHTML=s;msg.textContent='';modal.showModal();modal.scrollTop=0;if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"none"}],{duration:210,easing:"ease-out"})}
-const label=e=>({XLSX:'Excel (.xlsx)',DB:'SQLite (.db)',SQLite:'SQLite (.sql)',MySQL:'MySQL (.sql)',PostgreSQL:'PostgreSQL (.sql)'})[e]||e
-let gridKey;function render(){if(!document.getElementById('grid'))return;
- let previous=cat.value,options=[...new Set(items.filter(x=>x.live).flatMap(x=>Object.keys(x.formats)))]
- cat.replaceChildren(new Option('Tous les formats','Tout'),...options.map(e=>new Option(label(e),e)))
- cat.value=options.includes(previous)?previous:'Tout'
-
-
+const label=e=>({MD:'Markdown (.md)',DB:'SQLite (.db)',SQLite:'SQLite (.sql)',MySQL:'MySQL (.sql)',PostgreSQL:'PostgreSQL (.sql)'})[e]||e
+let chosen=new URLSearchParams(location.search).get('format')||''
+let gridKey
+function render(){
+ if(!document.getElementById('memberName'))return
  for(let k in cart){let [id,e]=k.split(':');if(!find(id)?.live||!find(id).formats[e])delete cart[k]}
  count.textContent=Object.keys(cart).length
- let nextKey=JSON.stringify([cat.value,items])
- if(gridKey===nextKey)return
- gridKey=nextKey
- grid.innerHTML=items.filter(x=>x.live&&(cat.value==='Tout'||x.formats[cat.value])).map(x=>`<article tabindex=0 role=button onclick="product(${x.id})" onkeydown="if(event.key==='Enter')product(${x.id})"><figure>${photo(x)}<span>+</span></figure><div class=row>${esc(x.name)}<div>${money(x.price)}</div></div><small>${x.formats.CSV==='/test.csv'?'100 articles':Object.keys(x.formats).length+' format'+(Object.keys(x.formats).length>1?'s':'')} · ${Object.keys(x.formats).slice(0,3).join(' / ')}</small></article>`).join('')||'<p>Aucun modèle disponible pour ce filtre.</p>'
+ const grid=document.getElementById('grid')
+ if(!grid)return
+ const q=lookup.value.trim().toLowerCase()
+ const visible=items.filter(x=>x.live&&Object.keys(x.formats).length&&x.name.toLowerCase().includes(q))
+ const options=[...new Set(visible.flatMap(x=>Object.keys(x.formats)))].sort()
+ if(!options.includes(chosen))chosen=''
+ const key=JSON.stringify([chosen,visible])
+ if(gridKey===key)return
+ gridKey=key
+ history.replaceState(null,'',chosen?'/shop?format='+encodeURIComponent(chosen):'/shop')
+ const byFormat=e=>visible.filter(x=>!e||Object.hasOwn(x.formats,e))
+ filters.replaceChildren(...(options.length?['',...options]:[]).map(e=>{
+  const button=document.createElement('button')
+  button.innerHTML=esc(e?label(e):'Tous les formats')+' <span>'+byFormat(e).length+'</span>'
+  button.setAttribute('aria-pressed',String(e===chosen))
+  button.onclick=()=>{chosen=e;render();filters.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}
+  return button
+ }))
+ const results=byFormat(chosen)
+ matches.textContent=results.length+' produit'+(results.length>1?'s':'')+(chosen?' · '+label(chosen):'')
+ grid.innerHTML=results.map(x=>{
+  const formats=Object.keys(x.formats)
+  return `<article tabindex=0 role=button onclick="product(${x.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();product(${x.id})}"><figure>${photo(x)}<span>+</span></figure><div class=row>${esc(x.name)}<div>${money(x.price)}</div></div><small>${formats.length===1?esc(label(formats[0]))+' uniquement':formats.length+' formats au choix'+(chosen?' · '+esc(label(chosen)):'')}</small></article>`
+ }).join('')||'<p>Aucun produit disponible.</p>'
 }
-function product(id){let x=find(id);show(x.name,photo(x)+`<h3>${money(x.price)} · Format au choix</h3><p>${esc(x.desc)}</p><p>${esc(x.tables.join(' · '))}</p><label>Format<select id=engine>${Object.keys(x.formats).map(e=>'<option value="'+e+'" '+(cat.value===e?'selected':'')+'>'+label(e)+'</option>').join('')}</select></label><button class=red onclick="changeQty('${id}:'+engine.value,1)">Ajouter au panier</button>`)}
+function product(id){
+ const x=find(id),formats=Object.keys(x.formats),single=formats.length===1
+ const choice=single?'<p class="fixed">Format unique · '+esc(label(formats[0]))+'</p>':
+ `<label>Format au choix<select id=engine>${formats.map(e=>'<option value="'+esc(e)+'" '+(chosen===e?'selected':'')+'>'+esc(label(e))+'</option>').join('')}</select></label>`
+ show(x.name,photo(x)+`<h3>${money(x.price)}</h3><p>${esc(x.desc)}</p><p>${esc(x.tables.join(' · '))}</p>${choice}<button class=red id=addProduct>Ajouter au panier</button>`)
+ document.getElementById('addProduct').onclick=()=>changeQty(id+':'+(single?formats[0]:document.getElementById('engine').value),1)
+}
 async function memberCall(action,body){
  const res=await fetch('/member/'+action,body?{method:'POST',headers:{'Content-Type':'application/json','X-Store':'member'},body:JSON.stringify(body)}:{cache:'no-store'})
  const value=await res.json()
@@ -137,7 +161,7 @@ function edit(id){
  uploads.onchange=()=>{
  for(let file of uploads.files){
  let ext=file.name.split('.').pop().toUpperCase()
- if(!file.name.includes('.')||!/^[A-Z0-9][A-Z0-9_-]{0,23}$/.test(ext)||!file.size||file.size>25000000||/^(EXE|BAT|CMD|COM|SCR|DLL|MSI|PS1|SH|VBS|JS|HTML?|SVG|LNK|APP|JAR|APK|PHP|PY|TOUT)$/.test(ext)){msg.textContent='Extension de données ou taille incorrecte pour '+file.name;continue}
+ if(!file.name.includes('.')||!/^[A-Z0-9][A-Z0-9_-]{0,23}$/.test(ext)||!file.size||file.size>25000000||/^(XLS[XBM]?|EXE|BAT|CMD|COM|SCR|DLL|MSI|PS1|SH|VBS|JS|HTML?|SVG|LNK|APP|JAR|APK|PHP|PY|TOUT)$/.test(ext)){msg.textContent='Extension de données ou taille incorrecte pour '+file.name;continue}
  let row=document.createElement('div');row.className='file'
  row.innerHTML='<small>'+esc(file.name)+'</small><select aria-label="Format du fichier">'+(ext==='SQL'?['SQL',...engines]:[ext]).map(e=>'<option value="'+e+'">'+label(e)+'</option>').join('')+'</select><button type=button>Retirer</button>'
  row.querySelector('button').onclick=()=>{queue.delete(row);row.remove()}
@@ -183,14 +207,14 @@ function activateOwner(profile){
  }catch(e){msg.textContent=e.message;button.disabled=false}
  }
 }
-if(document.getElementById('grid')){
+if(document.getElementById('memberName')){
  load().then(async()=>{
  const profile=await memberCall('me')
  setMember(profile)
  if(location.hash==='#test'&&find(990001)?.live)product(990001)
  else if(isActivation())activateOwner(profile)
  else if(location.hash==='#connexion'){history.replaceState(null,'','/');if(!user)account()}
- }).catch(()=>{grid.innerHTML='<p>Service indisponible. Actualise la page.</p>'})
+ }).catch(()=>{show('Service indisponible','<p>Actualise la page.</p>')})
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
  window.addEventListener('focus',()=>{if(user&&!modal.open)memberCall('me').then(setMember).catch(()=>setMember({}))})
 }

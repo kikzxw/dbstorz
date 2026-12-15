@@ -3,7 +3,7 @@ const text=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAl
 const amount=cents=>(cents/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})
 const date=v=>new Date(v.replace(' ','T')+'Z').toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})
 const ref=id=>'#'+text(id.slice(0,8).toUpperCase())
-const back='<a class="back" href="/#shop">← Retour à la boutique</a>'
+const back='<a class="back" href="/shop">← Retour à la boutique</a>'
 function celebrate(){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const seal=document.querySelector('.seal')

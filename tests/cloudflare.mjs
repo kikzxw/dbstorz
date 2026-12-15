@@ -23,6 +23,9 @@ try{
  assert.equal((await post('register','',credentials)).status,409)
  const b=await cookie(await post('register','',{username:'testB',password:crypto.randomUUID()}))
  assert.equal((await post('add',a,{item:'999:CSV'})).status,400)
+ assert.equal((await post('add',a,{item:'0:XLSX'})).status,400)
+ assert.equal((await post('add',a,{item:'990001:JSON'})).status,400)
+ assert.equal(Object.keys(initial.data.find(x=>x.id===0).formats).length,14)
  const item='0:CSV'
  assert.deepEqual((await (await post('add',a,{item})).json()).cart,[item])
  assert.deepEqual((await (await call('/member/me',b)).json()).cart,[])
@@ -55,6 +58,9 @@ try{
  assert.equal((await call('/api?action=login','',{pass:admin},'admin')).status,403)
  assert.equal((await call('/admin',a)).status,303)
  assert.ok(!(await (await call('/')).text()).includes('>Admin</a>'))
+ await db.prepare("INSERT INTO demo_orders(id,member_id,total_cents,files) SELECT ?,id,900,? FROM members WHERE username=?").bind("legacy",JSON.stringify(["/base-0.xlsx"]),"testA").run()
+ assert.equal((await call("/member/download?order=legacy&file=/base-0.xlsx",a)).status,200)
+ await db.prepare("DELETE FROM demo_orders WHERE id=?").bind("legacy").run()
  const ownerCredentials={username:'testowner',password:crypto.randomUUID()}
  const first=await cookie(await post('register','',ownerCredentials))
  const second=await cookie(await post('login','',ownerCredentials))
