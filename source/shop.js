@@ -36,7 +36,7 @@ const find=id=>items.find(x=>x.id===Number(id))
 function show(t,s,wide=false){modal.classList.toggle('wide',wide);heading.textContent=t;panel.innerHTML=s;msg.textContent='';modal.showModal();modal.scrollTop=0;if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"none"}],{duration:210,easing:"ease-out"})}
 const label=e=>({MD:'Markdown (.md)',DB:'SQLite (.db)',SQLite:'SQLite (.sql)',MySQL:'MySQL (.sql)',PostgreSQL:'PostgreSQL (.sql)'})[e]||e
 let chosen=new URLSearchParams(location.search).get('format')||''
-const buyButton='<button type="button" class="buyDisabled" disabled title="Commandes fermées">Acheter</button>'
+const buyButton='<button type="button" class="red buyDisabled" disabled title="Commandes fermées">Acheter</button>'
 let gridKey
 function render(){
  if(!document.getElementById('memberName'))return

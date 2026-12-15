@@ -11,4 +11,4 @@ aside h2,#matches{font:600 16px Arial;letter-spacing:0;margin:0 0 18px}
 @media(max-width:1050px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}header{flex-wrap:wrap;height:auto;padding-block:12px}header nav{order:3;justify-content:center;width:100%;padding:10px 0}}
 @media(max-width:760px){.steps,.layout{grid-template-columns:100%}.heading{flex-direction:column;align-items:stretch}.heading input{width:100%}#filters{flex-flow:row wrap;gap:6px}#filters button{background:#1b191a;padding:9px;font-size:12px}#matches{margin-top:12px}header>div{display:flex;align-items:center;flex-wrap:wrap}#hero p{max-width:90vw}}
 @media(max-width:440px){header strong span{display:none}header strong .brand{display:block;width:40px}header .manage{padding:6px;font-size:12px}}
-button.buyDisabled:disabled{display:block;width:100%;margin:12px 0 0;padding:13px;border:1px solid #88333e;border-radius:8px;background:#40151c;color:#ffc1c8;font-weight:700;cursor:not-allowed}
+button.buyDisabled:disabled{display:block;width:100%;margin:12px 0 0;opacity:1;cursor:pointer;-webkit-text-fill-color:white}
