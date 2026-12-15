@@ -92,16 +92,6 @@ function setMember(data){
  document.getElementById('memberName').textContent=user||'Mon compte'
  render()
 }
-async function downloads(){
- if(!user)return account()
- const button=document.getElementById('simulate')
- button.disabled=true
- try{
- const {order}=await memberCall('checkout',{items:Object.keys(cart).sort(),cents:Math.round(total*100)})
- cart={};render()
- location.assign('/merci?order='+encodeURIComponent(order))
- }catch(e){button.disabled=false;msg.textContent=e.message}
-}
 async function changeQty(k,d){
  if(!user)return account(false,k)
  try{
@@ -131,8 +121,7 @@ function account(create=false,pending=''){
  }catch(e){msg.textContent=e.message}finally{button.disabled=false}
  }
 }
-function basket(){if(!user)return account();total=0;show('Panier',Object.keys(cart).map(k=>{let [id,e]=k.split(':'),x=find(id);total+=x.price;return `<p>${esc(x.name)} · ${e}</p><div class=row><button onclick="changeQty('${k}',-1)">Retirer</button>${money(x.price)}</div>`}).join('')+(Object.keys(cart).length?`<hr><h3>Total　${money(total)}</h3><button class=red onclick="checkout()">Continuer →</button>`:'<p>Ton panier est vide.</p>'))}
-function checkout(){if(!user)return account();if(Object.keys(cart).length===1&&cart['990001:CSV'])return show('Achat simulé',`<h3>${esc(find(990001).name)} · CSV</h3><p>Total simulé · ${money(total)}<br>Aucun débit. Le fichier sera disponible immédiatement.</p><button class=red id=simulate onclick="downloads()">Confirmer l’achat simulé</button><button onclick="basket()">Retour au panier</button>`);show('Paiement',`<h3>${total} €</h3><p>Simulation uniquement. Aucun débit. Seuls les modèles de démonstration sont téléchargeables.</p><select id=coin aria-label="Crypto"><option>Bitcoin (BTC)</option><option>Litecoin (LTC)</option><option>Ethereum (ETH)</option><option>Solana (SOL)</option></select><button class=red id=simulate onclick="downloads()">Simuler le paiement</button><button onclick="basket()">Retour au panier</button>`)}
+function basket(){if(!user)return account();total=0;show('Panier',Object.keys(cart).map(k=>{let [id,e]=k.split(':'),x=find(id);total+=x.price;return `<p>${esc(x.name)} · ${e}</p><div class=row><button onclick="changeQty('${k}',-1)">Retirer</button>${money(x.price)}</div>`}).join('')+(Object.keys(cart).length?`<hr><h3>Total　${money(total)}</h3><p>Les commandes sont actuellement fermées. Ton panier reste enregistré.</p><a href="/shop">Voir la boutique →</a>`:'<p>Ton panier est vide.</p>'))}
 async function api(action,body){
  let r=await fetch('/api?action='+action,action?{method:'POST',headers:{'X-Store':'admin'},body:body instanceof Blob?body:JSON.stringify(body)}:{cache:'no-store'})
  if(!r.ok)throw Error(({403:'Accès refusé ou session expirée. Rouvre Admin.',409:'Catalogue modifié ailleurs. Rouvre Admin pour actualiser.',400:'Vérifie les champs et les fichiers de données (25 Mo maximum).'})[r.status]||'Service indisponible. Réessaie.')
@@ -140,8 +129,28 @@ async function api(action,body){
 }
 async function load(){state=await api('');if(state.data)items=state.data;render()}
 function dashboard(note=''){modal.close();if(window.openProducts)window.openProducts(note)}
-function listProducts(q){listing.innerHTML=items.filter(x=>x.name.toLowerCase().includes(q.toLowerCase())).map(x=>`<div class=line>${photo(x)}<div>${esc(x.name)}<small>${x.live?'En ligne':'Brouillon'} · ${Object.keys(x.formats).join(' / ')}</small></div>${money(x.price)}<button onclick="edit(${x.id})">Modifier ↗</button></div>`).join('')||'<p>Aucun produit.</p>'}
+function listProducts(q){listing.innerHTML=items.filter(x=>x.name.toLowerCase().includes(q.toLowerCase())).map(x=>`<div class=line>${photo(x)}<div>${esc(x.name)}<small>${x.live?'En ligne':'Brouillon'} · ${Object.keys(x.formats).join(' / ')}</small></div>${money(x.price)}<div class="productActions"><button onclick="edit(${x.id})">Modifier ↗</button><button onclick="withdraw(${x.id})">${x.live?'Retirer':'Supprimer'}</button></div></div>`).join('')||'<p>Aucun produit.</p>'}
 async function save(next,note){let r=await api('save',{items:next,version:state.version});state.version=r.version;items=next;render();dashboard(note)}
+function withdraw(id){
+ const x=find(id)
+ if(!x)return
+ show(x.live?'Retirer ce produit ?':'Supprimer ce brouillon ?',`<h3>${esc(x.name)}</h3>
+ ${x.live?'<p>La mise hors ligne conserve la fiche en brouillon. Tu pourras la republier depuis Modifier.</p><button class=red id=hideProduct>Mettre hors ligne</button>':''}
+ <p>La suppression efface la fiche du catalogue. Les anciennes commandes restent accessibles.</p>
+ <button id=deleteProduct>Supprimer la fiche</button> <button onclick="modal.close()">Annuler</button>`)
+ async function apply(remove){
+  const buttons=panel.querySelectorAll('button')
+  buttons.forEach(b=>b.disabled=true)
+  try{
+   await save(remove?items.filter(y=>y.id!==id):items.map(y=>y.id===id?{...y,live:false}:y),remove?'Fiche supprimée.':'Produit mis hors ligne.')
+  }catch(e){msg.textContent=e.message;buttons.forEach(b=>b.disabled=false)}
+ }
+ if(x.live)document.getElementById('hideProduct').onclick=()=>apply(false)
+ document.getElementById('deleteProduct').onclick=()=>{
+  show('Suppression définitive',`<p>Supprimer la fiche « ${esc(x.name)} » du catalogue ? Cette action est irréversible.</p><button class=red id=confirmDelete>Confirmer la suppression</button><button onclick="modal.close()">Annuler</button>`)
+  document.getElementById('confirmDelete').onclick=()=>apply(true)
+ }
+}
 function edit(id){
  const x=find(id)||{id:Date.now(),name:'',price:'',tables:[],desc:'',image:'',formats:{},live:false}
  let image=x.image,blob
@@ -158,7 +167,7 @@ function edit(id){
  ${Object.keys(x.formats).length?'<p>Décoche un format pour le retirer.</p>':''}
  <label class=upload>+ Ajouter des fichiers<input type=file multiple id=uploads></label>
  <div id=pending></div></div></div>
- <div class=row><button class=red id=commit>Enregistrer</button>${id===undefined?'':'<button type=button id=removeItem>Supprimer</button>'}</div></form>`,true)
+ <div class=row><button class=red id=commit>Enregistrer</button>${id===undefined?'':'<button type=button id=removeItem>Retirer</button>'}</div></form>`,true)
  const f=editor,submit=commit,queue=new Map()
  uploads.onchange=()=>{
  for(let file of uploads.files){
@@ -179,7 +188,7 @@ function edit(id){
  try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10000000)throw Error()
  let im=await createImageBitmap(file),c=document.createElement('canvas'),s=Math.min(1,1200/Math.max(im.width,im.height));c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close();blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));preview.innerHTML='<img src="'+URL.createObjectURL(blob)+'">';msg.textContent=''
  }catch{msg.textContent='Image non valide. Choisis une image de moins de 10 Mo.';picture.value=''}finally{submit.disabled=false}}
- if(id!==undefined)removeItem.onclick=async()=>{if(removeItem.textContent==='Supprimer'){removeItem.textContent='Confirmer la suppression';return}try{await save(items.filter(y=>y.id!==id),'Produit supprimé du catalogue.')}catch(e){msg.textContent=e.message}}
+ if(id!==undefined)removeItem.onclick=()=>withdraw(id)
  f.onsubmit=async ev=>{ev.preventDefault();submit.disabled=true;submit.textContent='Enregistrement…'
  try{const formats={},tables=f.tablesField.value.split(',').map(t=>t.trim()).filter(Boolean)
  if(!tables.length||!f.titleField.value.trim())throw Error('Indique le nom et les champs.')

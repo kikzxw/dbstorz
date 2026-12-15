@@ -1,6 +1,6 @@
 # DB STORZ sur Cloudflare Workers
 
-Ce projet utilise un Worker, une base Cloudflare D1 et un espace Workers KV privé. Les achats sont simulés. Les modèles fournis peuvent être téléchargés après la simulation par le membre concerné. Les fichiers ajoutés dans le panneau admin restent privés, même après une simulation. Ne promets pas de livraison payante.
+Ce projet utilise un Worker, une base Cloudflare D1 et un espace Workers KV privé. Les nouvelles commandes sont fermées. Le panier reste disponible. Les membres gardent leurs anciens téléchargements.
 
 ## 1. Configurer le poste
 
@@ -69,7 +69,7 @@ npx wrangler secret put ADMIN_PASSWORD
 1. Ouvre l’URL HTTPS du Worker en navigation privée. Le catalogue doit être visible.
 2. Clique sur Ajouter au panier. La boutique doit demander une connexion. Crée un pseudo de 3 à 24 caractères avec un mot de passe unique de 12 à 128 caractères. Le produit doit rejoindre le panier.
 3. Déconnecte-toi puis reconnecte-toi. Le panier est associé au compte. La session membre expire après sept jours. Le panneau admin a une session séparée d’une heure.
-4. Utilise un modèle fourni pour tester la commande simulée. La simulation ne transfère aucun fonds. Teste aussi un autre compte avec un panier vide.
+4. Dans Produits, utilise Retirer pour mettre une fiche hors ligne ou la supprimer. Vérifie sa disparition dans la boutique.
 5. Contrôle les journaux Workers et les limites CPU du forfait pendant une inscription et une connexion. Un test local ne reproduit pas ces quotas. La récupération de mot de passe et la validation par e-mail ne sont pas incluses.
 
 ## Développement local

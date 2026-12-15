@@ -33,10 +33,18 @@ try{
  assert.equal((await post('checkout',a)).status,401)
  a=await cookie(await post('login','',credentials))
  assert.deepEqual((await (await call('/member/me',a)).json()).cart,[item])
- assert.equal((await post('checkout',a,{items:[item],cents:0})).status,409)
+ assert.equal((await post('checkout',a,{items:[item],cents:900})).status,404)
  const demo='990001:CSV'
  assert.equal((await post('add',b,{item:demo})).status,200)
- const receipt=await (await post('checkout',b,{items:[demo],cents:100})).json()
+ assert.equal((await post('checkout',b,{items:[demo],cents:100})).status,404)
+ assert.equal((await db.prepare('SELECT count(*) AS n FROM demo_orders').first()).n,0)
+ async function archive(username,key,path,cents){
+  const order=crypto.randomUUID()
+  await db.prepare('INSERT INTO demo_orders(id,member_id,total_cents,files) SELECT ?,id,?,? FROM members WHERE username=?').bind(order,cents,JSON.stringify([path]),username).run()
+  await db.prepare('INSERT INTO order_lines VALUES(?,?)').bind(order,JSON.stringify([{key,name:'Archive',cents}])).run()
+  return {order}
+ }
+ const receipt=await archive('testB',demo,'/test.csv',100)
  assert.ok(receipt.order)
  const getReceipt='/member/orders?order='+receipt.order
  assert.equal((await call(getReceipt,a)).status,404)
@@ -48,7 +56,7 @@ try{
  assert.match(csv.headers.get('Content-Disposition'),/test.csv/)
  assert.deepEqual(Buffer.from(await csv.arrayBuffer()),readFileSync('data/test.csv'))
  assert.equal((await (await call('/member/orders',b)).json()).orders[0].id,receipt.order)
- const order=await (await post('checkout',a,{items:[item],cents:900})).json()
+ const order=await archive('testA',item,'/base-0.produits.csv',900)
  assert.ok(order.order)
  const link='/member/download?order='+order.order+'&file=/base-0.produits.csv'
  assert.equal((await call(link,b)).status,403)
@@ -84,6 +92,11 @@ try{
  assert.ok(current.admin)
  assert.equal((await call('/api?action=save',adm,{items,version:current.version},'admin')).status,200)
  assert.equal((await call('/api?action=save',adm,{items,version:current.version},'admin')).status,409)
+ const version=(await (await call('/api',adm)).json()).version
+ assert.equal((await call('/api?action=save',adm,{items:items.filter(x=>x.id!==990001),version},'admin')).status,200)
+ assert.ok(!(await (await call('/api',adm)).json()).data.some(x=>x.id===990001))
+ assert.equal((await post('add',b,{item:demo})).status,400)
+ assert.equal((await call(url,b)).status,200)
  const inspect=async(token,body)=>call('/api?action=console',token,body,'admin')
  const view=async(token,body)=>{const r=await inspect(token,body);assert.equal(r.status,200);return r.json()}
  assert.equal((await call('/admin')).status,303)
@@ -129,5 +142,5 @@ try{
  assert.equal((await view(again,{})).actor.role,'owner')
  console.log('OK · activation unique, reconnexion membre, accès direct et révocation')
  assert.equal((await (await call('/api',adm)).json()).admin,false)
- console.log('OK · D1, KV, sessions, panier, commande simulée, téléchargements et admin')
+ console.log('OK · D1, KV, sessions, panier, commandes fermées, téléchargements et admin')
 }finally{await mf.dispose()}

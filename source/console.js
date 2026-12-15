@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id)
 const titles={home:'Vue d’ensemble',members:'Utilisateurs',carts:'Paniers actifs',history:'Historique des paniers',orders:'Commandes',activity:'Journal d’activité',products:'Produits'}
 const icons=['◫','◎','▱','↺','▤','≋','◇']
 const roles={member:'Membre',support:'Support',manager:'Gestionnaire',owner:'Propriétaire'}
-const events={owner_link:'Activation propriétaire',register:'Inscription',login:'Connexion',logout:'Déconnexion',add:'Ajout au panier',remove:'Sortie du panier',order:'Commande simulée',download:'Téléchargement',access:'Accès modifié',revoke:'Sessions fermées',catalog:'Catalogue modifié',admin_login:'Connexion admin',admin_logout:'Déconnexion admin'}
+const events={owner_link:'Activation propriétaire',register:'Inscription',login:'Connexion',logout:'Déconnexion',add:'Ajout au panier',remove:'Sortie du panier',order:'Commande archivée',download:'Téléchargement',access:'Accès modifié',revoke:'Sessions fermées',catalog:'Catalogue modifié',admin_login:'Connexion admin',admin_logout:'Déconnexion admin'}
 const when=v=>v?new Date(v.replace(' ','T')+'Z').toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'—'
 let actor=null,view='home',selected=null,pageNo=0,searchTerm='',kind='',generation=0
 function options(map,v){return Object.entries(map).map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('')}
@@ -30,7 +30,7 @@ function table(rows){
  cols=['Compte','Rôle','État','Inscrit le','Dernière connexion','Panier','Commandes']
  body=x=>[personLink(x),roles[x.role],badge(x),when(x.created_at),when(x.last_login),x.cart,x.orders]
  }else if(view==='orders'){
- cols=['Membre','Date','Commande simulée','Total','Détail']
+ cols=['Membre','Date','Commande archivée','Total','Détail']
  body=x=>{
  const lines=x.items?JSON.parse(x.items).map(i=>esc(i.name)+' · '+esc(i.key.split(':')[1])+' · '+money(i.cents/100)):JSON.parse(x.files).map(esc)
  return [personLink(x),when(x.created_at),esc(x.id),money(x.total_cents/100),'<details><summary>'+lines.length+(x.items?' article(s)':' fichier(s)')+'</summary>'+lines.join('<br>')+'</details>']
@@ -45,7 +45,7 @@ function table(rows){
  return '<div class="sheet"><table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(x=>'<tr>'+body(x).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 }
 function overview(d){
- let cards=[['members','Utilisateurs',d.stats.members],['members','Avec session valide',d.stats.signed],['carts','Paniers actifs',d.stats.carts],['orders','Commandes simulées',d.stats.orders]]
+ let cards=[['members','Utilisateurs',d.stats.members],['members','Avec session valide',d.stats.signed],['carts','Paniers actifs',d.stats.carts],['orders','Commandes archivées',d.stats.orders]]
  let bars=Array.from({length:7},(_,i)=>{let day=new Date(Date.now()-(6-i)*86400000).toISOString().slice(0,10);return [day.slice(8)+'/'+day.slice(5,7),d.days.find(x=>x.day===day)?.n||0]})
  const max=Math.max(1,...bars.map(x=>x[1]))
  return '<div class="stats">'+cards.map(([s,t,n])=>`<button onclick="navigate('${s}',null,'${t==='Avec session valide'?'connected':''}')">${t}<b>${n}</b></button>`).join('')+'</div><div class="box"><div class="row"><h2>Activité sur 7 jours</h2><small>ÉVÉNEMENTS · UTC</small></div><div class="chart">'+bars.map(([day,n])=>`<div class="bar">${n}<div style="height:${Math.max(2,n*92/max)}px"></div><small>${day}</small></div>`).join('')+'</div></div><div class="row"><h2>Derniers événements</h2><button onclick="navigate(\'activity\')">Tout voir →</button></div>'+table(d.rows.slice(0,8))
@@ -83,7 +83,7 @@ async function refreshPage(note=''){
  listProducts('');return
  }
  if(view==='home'){$('content').innerHTML=overview(d);return}
- const hint=view==='orders'?'Commandes simulées uniquement. Aucun paiement encaissé.':view==='activity'||view==='history'?'Journal sur 90 jours à partir de son activation. Les sorties comprennent les paniers vidés à la commande.':''
+ const hint=view==='orders'?'Archives des commandes sans encaissement.':view==='activity'||view==='history'?'Journal sur 90 jours à partir de son activation. Les sorties comprennent les paniers vidés à la commande.':''
  $('content').innerHTML=(d.person?profile(d.person):'')+(hint?'<p>'+hint+'</p>':'')+toolsBar()+table(d.rows)+`<div class="pager"><button ${pageNo?'':'disabled'} onclick="stepPage(-1)">← Précédent</button><small>PAGE ${pageNo+1}</small><button ${d.more?'':'disabled'} onclick="stepPage(1)">Suivant →</button></div>`
  $('filters').onsubmit=e=>{e.preventDefault();searchTerm=$('term')?.value.trim()||'';kind=$('kind')?.value||'';pageNo=0;refreshPage()}
  }catch(e){if(seq!==generation)return;if(e.message.includes('Accès refusé'))login();else $('feedback').textContent=e.message}

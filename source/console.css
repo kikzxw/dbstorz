@@ -23,3 +23,6 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,3vw,42px);line-height:1.2;letter-spa
 .pager,.tools,.tabs{margin:18px 0}.tools,.tabs{justify-content:flex-start}.tools input{flex:1;min-width:145px}.tabs .active{border-color:var(--red)}#feedback:not(:empty),#msg:not(:empty){padding:12px;color:#ffc4ca;background:#39181d;border-radius:8px;margin:12px 0}
 dialog{width:min(90vw,860px);max-height:92dvh}dialog::backdrop{background:#000c}.wide input,.wide select{width:100%}.wide label{margin-top:10px}.line svg,.line img{max-width:100%}.sheet .line{padding:12px 18px;overflow-wrap:anywhere}#notice{color:#a7e8ce}
 @media(max-width:900px){#shell{display:block}aside{padding:14px;gap:8px}aside small{display:none}nav,.bottom{display:flex;overflow:auto;margin:0;padding:0}nav a,.bottom a,.bottom button{padding:8px;font-size:13px}nav i{width:21px}main{padding:24px 14px}.stats{grid-template-columns:1fr 1fr;gap:8px}.stats a,.stats button{padding:12px}.stats b{margin-top:0;font-size:26px}.box{padding:16px}.login{margin:10px auto}td,th{padding:12px}.top{margin-bottom:14px}}
+
+.productActions{display:flex;flex-wrap:wrap;gap:6px}.productActions button:last-child{color:#ff858a;border:1px solid #663035}
+@media(max-width:720px){.sheet .line{grid-template-columns:42px minmax(0,1fr) auto}.productActions{grid-column:1/-1;justify-content:flex-end}}

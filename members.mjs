@@ -106,7 +106,7 @@ async function memberApi(req,env,u){
  }
  if(Object.hasOwn(binary,path))return new Response(Uint8Array.from(atob(binary[path]),c=>c.charCodeAt(0)),{headers})
  if(Object.hasOwn(files,path)&&path.endsWith('.sql'))return new Response(files[path],{headers})
- return error('Les fichiers importés sont exclus de la simulation.',403)
+ return error('Fichier indisponible.',403)
  }
  const cart=async()=>(await query(db,'SELECT item FROM cart_items WHERE member_id=? ORDER BY item',m.id).all()).results.map(r=>r.item)
  const items=(await readCatalog(env.DB)).items
@@ -123,17 +123,6 @@ async function memberApi(req,env,u){
  await query(db,'INSERT OR IGNORE INTO cart_items VALUES(?,?)',m.id,body.item).run()
  }else await query(db,'DELETE FROM cart_items WHERE member_id=? AND item=?',m.id,String(body.item)).run()
  return json({role:m.role,cart:await cart()})
- }
- if(action==='checkout'){
- const keys=await cart(),lines=keys.map(k=>details(items,k))
- if(!keys.length||keys.length>50||lines.some(x=>!x)||JSON.stringify(keys)!==JSON.stringify(body.items)||lines.reduce((s,x)=>s+x.price,0)!==body.cents)return error('Panier modifié. Actualise la page.',409)
- const paths=lines.flatMap(x=>x.paths)
- if(paths.some(p=>p.startsWith('/media/')))return error('Les fichiers importés ne sont pas distribués en mode démo.',403)
- const id=crypto.randomUUID()
- const snapshot=keys.map((key,i)=>({key,name:items.find(x=>x.id===Number(key.split(':')[0])).name,cents:lines[i].price}))
- const [inserted]=await db.batch([query(db,'INSERT INTO demo_orders(id,member_id,total_cents,files) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM cart_items WHERE member_id=?)=? AND (SELECT COUNT(*) FROM cart_items WHERE member_id=? AND item IN (SELECT value FROM json_each(?)))=? RETURNING id',id,m.id,body.cents,JSON.stringify(paths),m.id,keys.length,m.id,JSON.stringify(keys),keys.length),query(db,'INSERT INTO order_lines SELECT id,? FROM demo_orders WHERE id=?',JSON.stringify(snapshot),id)])
- if(!inserted.results.length)return error('Panier modifié.',409)
- return json({order:id})
  }
  return error('Action inconnue.',404)
 }
