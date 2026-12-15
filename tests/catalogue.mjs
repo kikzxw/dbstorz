@@ -30,3 +30,6 @@ for(const ext of ['css','js']){
 const oldPage=await worker.fetch(new Request('https://example.test/simulation'),{})
 assert.equal(oldPage.headers.get('Location'),'https://example.test/paid')
 assert.ok((await page('/shop.js')).includes('/paid'))
+const serverNames=[...servers.matchAll(/<span class="serverName">([^<]+)<\/span>/g)].map(match=>match[1])
+assert.deepEqual(serverNames,['Bitcoin','Ethereum','Litecoin'])
+assert.match(servers,/<h2>Bitcoin<\/h2>/)
