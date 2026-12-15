@@ -61,7 +61,7 @@ function details(items,k){
 }
 async function memberApi(req,env,u){
  const db=env.DB,action=u.pathname.slice(8)
- if(action!=='me'&&action!=='download'&&(req.method!=='POST'||req.headers.get('Origin')!==u.origin||req.headers.get('X-Store')!=='member'))return error('Requête refusée.',403)
+ if(!['me','download','orders'].includes(action)&&(req.method!=='POST'||req.headers.get('Origin')!==u.origin||req.headers.get('X-Store')!=='member'))return error('Requête refusée.',403)
  if(['register','login'].includes(action))return authenticate(req,env,action)
  const m=await member(req,db)
  if(!m)return action==='me'?json({username:'',cart:[]}):error('Connecte-toi pour continuer.',401)
@@ -84,11 +84,26 @@ async function memberApi(req,env,u){
  await db.batch([query(db,'DELETE FROM sessions WHERE token_hash=?',m.token_hash),logEntry(db,m.id,'logout')])
  return withCookie(sessionCookie,'',0)
  }
+ if(action==='orders'){
+ const order=u.searchParams.get('order')
+ if(order){
+ const row=await query(db,'SELECT id,total_cents,created_at,files FROM demo_orders WHERE member_id=? AND id=?',m.id,order).first()
+ if(!row)return error('Commande introuvable.',404)
+ return json({...row,files:JSON.parse(row.files).map(path=>({path,size:binary[path]?Math.floor(binary[path].replace(/=+$/,'').length*3/4):enc.encode(files[path]||'').length}))})
+ }
+ const page=Math.max(0,Math.min(100000,parseInt(u.searchParams.get('page'),10)||0))
+ const result=await query(db,'SELECT id,total_cents,created_at FROM demo_orders WHERE member_id=? ORDER BY rowid DESC LIMIT 21 OFFSET ?',m.id,page*20).all()
+ return json({orders:result.results.slice(0,20),more:result.results.length>20,page})
+ }
  if(action==='download'){
  const path=u.searchParams.get('file'),order=await query(db,'SELECT files FROM demo_orders WHERE member_id=? AND id=?',m.id,u.searchParams.get('order')||'').first()
  if(!order||!JSON.parse(order.files).includes(path))return error('Fichier indisponible.',403)
  await logEntry(db,m.id,'download',path).run()
  const headers={'Content-Type':'application/octet-stream','Content-Disposition':'attachment','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
+ if(path==='/test.csv'){
+ headers['Content-Type']='text/csv; charset=utf-8'
+ headers['Content-Disposition']='attachment; filename="test.csv"'
+ }
  if(Object.hasOwn(binary,path))return new Response(Uint8Array.from(atob(binary[path]),c=>c.charCodeAt(0)),{headers})
  if(Object.hasOwn(files,path)&&path.endsWith('.sql'))return new Response(files[path],{headers})
  return error('Les fichiers importés sont exclus de la simulation.',403)

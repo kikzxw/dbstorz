@@ -11,7 +11,7 @@ try{
  const db=await mf.getD1Database('DB')
  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name='members'").first()).n,0)
  const initial=await (await call('/api')).json()
- assert.equal(initial.data.length,6)
+ assert.equal(initial.data.length,7)
  for(let action of ['add','remove','checkout'])assert.equal((await post(action,'')).status,401)
  assert.equal((await call('/base-0.json')).status,403)
  assert.equal((await call('/modele-0-MySQL.sql')).status,403)
@@ -31,6 +31,20 @@ try{
  a=await cookie(await post('login','',credentials))
  assert.deepEqual((await (await call('/member/me',a)).json()).cart,[item])
  assert.equal((await post('checkout',a,{items:[item],cents:0})).status,409)
+ const demo='990001:CSV'
+ assert.equal((await post('add',b,{item:demo})).status,200)
+ const receipt=await (await post('checkout',b,{items:[demo],cents:100})).json()
+ assert.ok(receipt.order)
+ const getReceipt='/member/orders?order='+receipt.order
+ assert.equal((await call(getReceipt,a)).status,404)
+ assert.equal((await call(getReceipt)).status,401)
+ assert.equal((await (await call(getReceipt,b)).json()).files[0].path,'/test.csv')
+ const url='/member/download?order='+receipt.order+'&file=/test.csv'
+ assert.equal((await call(url,a)).status,403)
+ const csv=await call(url,b)
+ assert.match(csv.headers.get('Content-Disposition'),/test.csv/)
+ assert.deepEqual(Buffer.from(await csv.arrayBuffer()),readFileSync('data/test.csv'))
+ assert.equal((await (await call('/member/orders',b)).json()).orders[0].id,receipt.order)
  const order=await (await post('checkout',a,{items:[item],cents:900})).json()
  assert.ok(order.order)
  const link='/member/download?order='+order.order+'&file=/base-0.produits.csv'
@@ -56,9 +70,9 @@ try{
  const image=await mf.dispatchFetch(origin+'/api?action=jpg',{method:'POST',headers:{cookie:adm,origin,'X-Store':'admin'},body:new Uint8Array([255,216,255,217])})
  assert.equal(image.status,200)
  assert.equal((await call((await image.json()).url)).status,200)
- const items=initial.data;items[0].live=false
+ const items=initial.data;items.find(x=>x.id===0).live=false
  assert.equal((await call('/api?action=save',adm,{items,version:''},'admin')).status,200)
- assert.equal((await (await call('/api')).json()).data.length,5)
+ assert.equal((await (await call('/api')).json()).data.length,6)
  assert.equal((await post('add',a,{item})).status,400)
  const current=await (await call('/api',adm)).json()
  assert.ok(current.admin)

@@ -46,7 +46,7 @@ let gridKey;function render(){if(!document.getElementById('grid'))return;
  let nextKey=JSON.stringify([cat.value,items])
  if(gridKey===nextKey)return
  gridKey=nextKey
- grid.innerHTML=items.filter(x=>x.live&&(cat.value==='Tout'||x.formats[cat.value])).map(x=>`<article tabindex=0 role=button onclick="product(${x.id})" onkeydown="if(event.key==='Enter')product(${x.id})"><figure>${photo(x)}<span>+</span></figure><div class=row>${esc(x.name)}<div>${money(x.price)}</div></div><small>${Object.keys(x.formats).length} formats · ${Object.keys(x.formats).slice(0,3).join(' / ')}</small></article>`).join('')||'<p>Aucun modèle disponible pour ce filtre.</p>'
+ grid.innerHTML=items.filter(x=>x.live&&(cat.value==='Tout'||x.formats[cat.value])).map(x=>`<article tabindex=0 role=button onclick="product(${x.id})" onkeydown="if(event.key==='Enter')product(${x.id})"><figure>${photo(x)}<span>+</span></figure><div class=row>${esc(x.name)}<div>${money(x.price)}</div></div><small>${x.formats.CSV==='/test.csv'?'100 articles':Object.keys(x.formats).length+' format'+(Object.keys(x.formats).length>1?'s':'')} · ${Object.keys(x.formats).slice(0,3).join(' / ')}</small></article>`).join('')||'<p>Aucun modèle disponible pour ce filtre.</p>'
 }
 function product(id){let x=find(id);show(x.name,photo(x)+`<h3>${money(x.price)} · Format au choix</h3><p>${esc(x.desc)}</p><p>${esc(x.tables.join(' · '))}</p><label>Format<select id=engine>${Object.keys(x.formats).map(e=>'<option value="'+e+'" '+(cat.value===e?'selected':'')+'>'+label(e)+'</option>').join('')}</select></label><button class=red onclick="changeQty('${id}:'+engine.value,1)">Ajouter au panier</button>`)}
 async function memberCall(action,body){
@@ -72,15 +72,8 @@ async function downloads(){
  button.disabled=true
  try{
  const {order}=await memberCall('checkout',{items:Object.keys(cart).sort(),cents:Math.round(total*100)})
- const links=Object.keys(cart).map(k=>{
- const [id,e]=k.split(':'),x=find(id),url=x.formats[e]
- const ext=engines.includes(e)?'sql':e.toLowerCase()
- const multi=url.startsWith('/base-')&&['CSV','TSV'].includes(e)
- const urls=multi?models[Number(url.split('-')[1].split('.')[0])][1].map(t=>[t,url.replace(/\.[^.]+\.(csv|tsv)$/,'.'+t+'.'+ext)]):[[x.name,url]]
- return '<h3>'+esc(x.name)+' · '+label(e)+'</h3>'+urls.map(([n,v])=>`<a download="${esc(n)}.${ext}" href="/member/download?order=${order}&amp;file=${encodeURIComponent(v)}">↓ ${esc(n)}.${ext}</a>`).join('')
- }).join('')
  cart={};render()
- show('Tes fichiers','<p>Simulation terminée. Aucun débit.</p>'+links)
+ location.assign('/merci?order='+encodeURIComponent(order))
  }catch(e){button.disabled=false;msg.textContent=e.message}
 }
 async function changeQty(k,d){
@@ -93,7 +86,7 @@ async function changeQty(k,d){
 }
 function account(create=false,pending=''){
  if(user){
- show('Mon compte','<p id=who></p><button id=signout>Déconnexion</button>')
+ show('Mon compte','<p id=who></p><a href="/commandes">Mes commandes et téléchargements →</a><button id=signout>Déconnexion</button>')
  who.textContent=user
  signout.onclick=async()=>{try{await memberCall('logout',{});setMember({});modal.close()}catch(e){msg.textContent=e.message}}
  return
@@ -112,8 +105,8 @@ function account(create=false,pending=''){
  }catch(e){msg.textContent=e.message}finally{button.disabled=false}
  }
 }
-function basket(){if(!user)return account();total=0;show('Panier',Object.keys(cart).map(k=>{let [id,e]=k.split(':'),x=find(id);total+=x.price;return `<p>${esc(x.name)} · ${e}</p><div class=row><button onclick="changeQty('${k}',-1)">Retirer</button>${money(x.price)}</div>`}).join('')+(Object.keys(cart).length?`<hr><h3>Total　${money(total)}</h3><button class=red onclick="checkout()">Choisir la crypto →</button>`:'<p>Ton panier est vide.</p>'))}
-function checkout(){if(!user)return account();show('Paiement',`<h3>${total} €</h3><p>Simulation uniquement. Aucun débit. Seuls les modèles de démonstration sont téléchargeables.</p><select id=coin aria-label="Crypto"><option>Bitcoin (BTC)</option><option>Litecoin (LTC)</option><option>Ethereum (ETH)</option><option>Solana (SOL)</option></select><button class=red id=simulate onclick="downloads()">Simuler le paiement</button><button onclick="basket()">Retour au panier</button>`)}
+function basket(){if(!user)return account();total=0;show('Panier',Object.keys(cart).map(k=>{let [id,e]=k.split(':'),x=find(id);total+=x.price;return `<p>${esc(x.name)} · ${e}</p><div class=row><button onclick="changeQty('${k}',-1)">Retirer</button>${money(x.price)}</div>`}).join('')+(Object.keys(cart).length?`<hr><h3>Total　${money(total)}</h3><button class=red onclick="checkout()">Continuer →</button>`:'<p>Ton panier est vide.</p>'))}
+function checkout(){if(!user)return account();if(Object.keys(cart).length===1&&cart['990001:CSV'])return show('Achat simulé',`<h3>${esc(find(990001).name)} · CSV</h3><p>Total simulé · ${money(total)}<br>Aucun débit. Le fichier sera disponible immédiatement.</p><button class=red id=simulate onclick="downloads()">Confirmer l’achat simulé</button><button onclick="basket()">Retour au panier</button>`);show('Paiement',`<h3>${total} €</h3><p>Simulation uniquement. Aucun débit. Seuls les modèles de démonstration sont téléchargeables.</p><select id=coin aria-label="Crypto"><option>Bitcoin (BTC)</option><option>Litecoin (LTC)</option><option>Ethereum (ETH)</option><option>Solana (SOL)</option></select><button class=red id=simulate onclick="downloads()">Simuler le paiement</button><button onclick="basket()">Retour au panier</button>`)}
 async function api(action,body){
  let r=await fetch('/api?action='+action,action?{method:'POST',headers:{'X-Store':'admin'},body:body instanceof Blob?body:JSON.stringify(body)}:{cache:'no-store'})
  if(!r.ok)throw Error(({403:'Accès refusé ou session expirée. Rouvre Admin.',409:'Catalogue modifié ailleurs. Rouvre Admin pour actualiser.',400:'Vérifie les champs et les fichiers de données (25 Mo maximum).'})[r.status]||'Service indisponible. Réessaie.')
@@ -194,7 +187,8 @@ if(document.getElementById('grid')){
  load().then(async()=>{
  const profile=await memberCall('me')
  setMember(profile)
- if(isActivation())activateOwner(profile)
+ if(location.hash==='#test'&&find(990001)?.live)product(990001)
+ else if(isActivation())activateOwner(profile)
  else if(location.hash==='#connexion'){history.replaceState(null,'','/');if(!user)account()}
  }).catch(()=>{grid.innerHTML='<p>Service indisponible. Actualise la page.</p>'})
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

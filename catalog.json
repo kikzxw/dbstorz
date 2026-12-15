@@ -1,5 +1,25 @@
 [
   {
+    "name": "test",
+    "id": 990001,
+    "tables": [
+      "reference",
+      "designation",
+      "categorie",
+      "couleur",
+      "prix_unitaire_eur",
+      "stock",
+      "date_inventaire"
+    ],
+    "price": 1,
+    "desc": "Inventaire de démonstration avec 100 articles fictifs, 10 catégories et 7 colonnes. CSV UTF-8 séparé par des points-virgules, prêt à ouvrir dans Excel ou LibreOffice.",
+    "image": "",
+    "live": true,
+    "formats": {
+      "CSV": "/test.csv"
+    }
+  },
+  {
     "name": "Inventaire",
     "id": 0,
     "tables": [

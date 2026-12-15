@@ -8,11 +8,20 @@ async function readCatalog(db){
  const exists=await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='store_state'").first()
  if(!exists)await db.prepare('CREATE TABLE IF NOT EXISTS store_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, version TEXT NOT NULL, expires INTEGER)').run()
  const row=await db.prepare("SELECT value,version FROM store_state WHERE key='catalog'").first()
- return row?{items:JSON.parse(row.value),version:row.version}:{items:defaults,version:''}
+ if(!row)return {items:defaults,version:''}
+ const stored=JSON.parse(row.value)
+ // Only the pre-demo catalogue is a bare array. Respect deletions after the first save.
+ if(!Array.isArray(stored))return {items:stored.products,version:row.version}
+ const test=defaults.find(x=>x.id===990001)
+ if(!stored.some(x=>x.id===test.id))stored.unshift(test)
+ return {items:stored,version:row.version}
 }
 
 export default {async fetch(req,env){
  const u=new URL(req.url),path=['/','/activation','/activation/'].includes(u.pathname)?'/index.html':(/^\/admin\/?$/.test(u.pathname)?'/console.html':u.pathname)
+ if(path==='/merci'||path==='/commandes'){
+ return new Response(files['/receipt.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}})
+ }
  if(path==='/console.html'){
  const viewer=await member(req,env.DB)
  if(!viewer||!['owner','manager','support'].includes(viewer.role))return new Response(null,{status:303,headers:{Location:viewer?'/':'/#connexion','Cache-Control':'no-store'}})
@@ -52,7 +61,7 @@ export default {async fetch(req,env){
  const {items,version}=await req.json()
  if(version!==(currentVersion))return json({},409)
  if(!Array.isArray(items)||items.length>500||items.some(x=>!Number.isSafeInteger(x.id)||!x.name?.trim()||!Number.isFinite(x.price)||x.price<0||!Array.isArray(x.tables)||x.image&&!/^\/media\/[a-f0-9-]+\.jpg$/.test(x.image)||!Object.keys(x.formats).length||Object.entries(x.formats).some(([k,v])=>!/^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$/.test(k)||typeof v!=='string'||(!Object.hasOwn(binary,v)&&!/^\/(media\/[a-f0-9-]+\.(sql|bin)|modele-[0-5]-(SQLite|MySQL|PostgreSQL)\.sql)$/.test(v)))))return json({},400)
- const next=crypto.randomUUID(),value=JSON.stringify(items)
+ const next=crypto.randomUUID(),value=JSON.stringify({products:items})
  if(enc.encode(value).length>1800000)return json({},400)
  const result=version?
  await query(env.DB,"UPDATE store_state SET value=?,version=? WHERE key='catalog' AND version=?",value,next,version).run():
