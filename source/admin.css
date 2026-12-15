@@ -36,3 +36,7 @@ dialog[open]{animation:enterDB .24s cubic-bezier(.16,.76,.29,1)}dialog[open]::ba
 .brand-z:after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,#ff695d,#ff132e 60%,#c90021);clip-path:polygon(15% 5%,100% 5%,43% 72%,92% 72%,76% 95%,0 95%,57% 28%,0 28%);transform:skewX(-9deg)}
 header strong:hover .brand-z{filter:drop-shadow(0 0 5px #ff233b99)}
 @media(max-width:430px){header strong span{display:inline-block}header strong .brand{display:none}header strong{font-size:16px}}
+
+#hero h1{font-size:min(7.5vw,120px);white-space:nowrap;line-height:.96}
+#hero h1 .brand-z{color:transparent;height:.8em;width:.8em;vertical-align:-.04em}
+@media(max-width:750px){#hero h1{font-size:min(15.5vw,60px)}}
