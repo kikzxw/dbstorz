@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 const read=p=>fs.readFileSync(p,'utf8')
-const files=Object.fromEntries(fs.readdirSync('source').filter(x=>/\.(js|css|html|sql)$/.test(x)).map(x=>['/'+x,read('source/'+x)]))
+const files=Object.fromEntries(fs.readdirSync('source').filter(x=>/\.(js|css|html|sql|svg)$/.test(x)).map(x=>['/'+x,read('source/'+x)]))
 fs.mkdirSync('worker',{recursive:true})
 // Keep the trigger body together when preparing individual D1 statements.
 const schema=(read('migrations/0001_members.sql')+'\n'+read('migrations/0002_admin.sql')+'\n'+read('migrations/0003_owner.sql')).trim().split(/;\s*(?=CREATE )/)

@@ -36,7 +36,7 @@ const find=id=>items.find(x=>x.id===Number(id))
 function show(t,s,wide=false){modal.classList.toggle('wide',wide);heading.textContent=t;panel.innerHTML=s;msg.textContent='';if(!modal.open)modal.showModal();modal.scrollTop=0;heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"none"}],{duration:210,easing:"ease-out"})}
 const label=e=>({MD:'Markdown (.md)',DB:'SQLite (.db)',SQLite:'SQLite (.sql)',MySQL:'MySQL (.sql)',PostgreSQL:'PostgreSQL (.sql)'})[e]||e
 let chosen=new URLSearchParams(location.search).get('format')||''
-const buyButton='<button type="button" class="red buyDisabled" disabled title="Commandes fermées">Acheter</button>'
+const buyButton='<button type="button" class="red buyTest" onclick="location.assign(\'/simulation\')" title="Voir la simulation">Acheter</button>'
 const lookupField=document.getElementById('lookup')
 const normalizeSearch=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 if(lookupField){
@@ -167,7 +167,7 @@ function basket(){
  }).join('')
  const cents=keys.reduce((sum,k)=>sum+Math.round(find(k.split(':')[0]).price*100),0)
  const back=lookupField?'<button class=continue onclick="modal.close()">Continuer ma sélection →</button>':'<a href="/shop">Explorer la boutique →</a>'
- show('Panier',rows+(keys.length?`<h3 class=row>Total <span>${money(cents/100)}</span></h3>${buyButton}<p>Les commandes sont fermées. Ton panier reste enregistré.</p>`:'<p>Ton panier est vide.</p>'+buyButton)+back)
+ show('Panier',rows+(keys.length?`<h3 class=row>Total <span>${money(cents/100)}</span></h3>${buyButton}<p>Simulation uniquement. Ton panier reste enregistré.</p>`:'<p>Ton panier est vide.</p>'+buyButton)+back)
  for(const button of panel.querySelectorAll('[data-remove]'))button.onclick=()=>changeQty(button.dataset.remove,-1)
 }
 async function api(action,body){
