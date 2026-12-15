@@ -30,10 +30,13 @@ function table(rows){
  cols=['Compte','Rôle','État','Inscrit le','Dernière connexion','Panier','Commandes']
  body=x=>[personLink(x),roles[x.role],badge(x),when(x.created_at),when(x.last_login),x.cart,x.orders]
  }else if(view==='orders'){
- cols=['Membre','Date','Commande archivée','Total','Détail']
+ cols=['Membre','Date','Statut','Commande','Total','Détail / paiement']
  body=x=>{
- const lines=x.items?JSON.parse(x.items).map(i=>esc(i.name)+' · '+esc(i.key.split(':')[1])+' · '+money(i.cents/100)):JSON.parse(x.files).map(esc)
- return [personLink(x),when(x.created_at),esc(x.id),money(x.total_cents/100),'<details><summary>'+lines.length+(x.items?' article(s)':' fichier(s)')+'</summary>'+lines.join('<br>')+'</details>']
+ const lines=x.items?JSON.parse(x.items).map(i=>esc(i.name)+' · '+esc(i.format||i.key?.split(':')[1]||'')+' · '+money(i.cents/100)):JSON.parse(x.files).map(esc)
+ const status={awaiting_payment:'Devis sans paiement soumis',pending:'Vérification automatique',paid:'Confirmée',rejected:'Refusée',expired:'Expirée · à vérifier',legacy:'Archive historique'}[x.status]||'Inconnu'
+ const payment=x.status==='legacy'?'Archive sans paiement':esc(x.currency)+' · '+esc(x.payment_amount)+' · '+esc(x.destination)+(x.transaction_id?' · TX '+esc(x.transaction_id):' · Hash non soumis')+(x.status==='pending'?' · Confirmations '+Number(x.confirmations||0)+' / '+({BTC:2,ETH:12,LTC:6}[x.currency]||'?'):'')+(x.verification_error?' · '+esc(x.verification_error):'')
+ const actions=x.status==='pending'&&actor.role==='owner'?`<p><button class="red" onclick="reviewPayment('${esc(x.id)}','paid')">Confirmer après vérification</button> <button onclick="reviewPayment('${esc(x.id)}','rejected')">Refuser</button></p>`:['rejected','expired'].includes(x.status)&&actor.role==='owner'?`<p><button class="red" onclick="reviewPayment('${esc(x.id)}','paid')">Confirmer après vérification</button></p>`:''
+ return [personLink(x),when(x.created_at),status,esc(x.id),money(x.total_cents/100),'<details><summary>'+lines.length+(x.items?' article(s)':' fichier(s)')+'</summary>'+lines.join('<br>')+'<small>'+payment+'</small>'+actions+'</details>']
  }
  }else if(view==='carts'){
  cols=['Membre','Sélection','Articles','Total actuel']

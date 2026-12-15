@@ -1,25 +1,103 @@
-const wallets={
- BTC:{name:'Bitcoin',network:'Bitcoin',address:'bc1q339hek3kwfhhhyxwv4vxsjr4wdz8evxguln8uq'},
- ETH:{name:'Ethereum',network:'Ethereum (mainnet)',address:'0xBE7cc7Fe260bb5d4bDE860ce19F6E082814ABd06'},
- LTC:{name:'Litecoin',network:'Litecoin',address:'ltc1quecff8jtfhllvgg495whz2wnemlyc36jjzur6p'}
+const currencies={
+ BTC:{name:'Bitcoin',network:'Bitcoin',precision:8,confirmations:2,explorer:'https://mempool.space/tx/'},
+ ETH:{name:'Ethereum',network:'Ethereum mainnet · ETH natif',precision:18,confirmations:12,explorer:'https://etherscan.io/tx/'},
+ LTC:{name:'Litecoin',network:'Litecoin',precision:8,confirmations:6,explorer:'https://litecoinspace.org/tx/'}
 }
 const checkout=document.getElementById('checkout')
 const escapeHtml=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const money=value=>value.toLocaleString('fr-FR',{style:'currency',currency:'EUR'})
-let selected='BTC'
+let cartKeys=[],totalCents=0,selected='',quote=null,quoteStale=false,quoteTimer=0,quoteRequest=0
 
-function showError(message){
- checkout.innerHTML='<p role="alert">'+escapeHtml(message)+'</p><a class="back" href="/shop">Retour à la boutique</a>'
+function showError(message,login=false){
+ checkout.innerHTML='<p role="alert">'+escapeHtml(message)+'</p><a class="back" href="/shop">'+(login?'Se connecter dans la boutique':'Retour à la boutique')+'</a>'
 }
 
-function showWallet(){
- const wallet=wallets[selected]
+async function requestQuote(currency){
+ selected=currency
+ const request=++quoteRequest
+ quote=null
+ quoteStale=false
+ if(quoteTimer)clearInterval(quoteTimer)
+ const details=checkout.querySelector('#quoteDetails')
+ const form=checkout.querySelector('#paymentForm')
+ const renew=checkout.querySelector('#renewQuote')
+ const status=checkout.querySelector('#quoteStatus')
+ details.hidden=false
+ form.hidden=true
+ renew.hidden=true
+ status.textContent='Calcul du montant exact…'
  checkout.querySelectorAll('[data-currency]').forEach(button=>{
-  button.setAttribute('aria-pressed',String(button.dataset.currency===selected))
+  button.setAttribute('aria-pressed',String(button.dataset.currency===currency))
  })
- checkout.querySelector('#network').textContent=wallet.network
- checkout.querySelector('#address').textContent=wallet.address
- checkout.querySelector('#copyStatus').textContent=''
+ try{
+  const response=await fetch('/member/quote',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','X-Store':'member'},
+   body:JSON.stringify({currency,items:cartKeys,totalCents})
+  })
+  const result=await response.json()
+  if(request!==quoteRequest)return
+  if(!response.ok)throw Error(result.message||'Impossible de calculer le devis.')
+  quote=result
+  quoteStale=Boolean(result.stale_rate)
+  const network=currencies[currency]
+  checkout.querySelector('#network').textContent=network.network
+  checkout.querySelector('#destination').textContent=result.destination
+  checkout.querySelector('#amountDue').textContent=result.payment_amount+' '+currency
+  checkout.querySelector('#rate').textContent='1 '+currency+' = '+Number(result.rate_eur).toLocaleString('fr-FR',{maximumFractionDigits:8})+' €'
+  checkout.querySelector('#confirmationInfo').textContent='Déblocage après '+network.confirmations+' confirmations réseau.'
+  const transaction=checkout.querySelector('#transactionId')
+  transaction.minLength=currency==='ETH'?66:64
+  transaction.maxLength=currency==='ETH'?66:64
+  transaction.placeholder=currency==='ETH'?'0x suivi de 64 caractères hexadécimaux':'64 caractères hexadécimaux'
+  status.textContent=''
+  form.hidden=false
+  renew.hidden=false
+  updateCountdown()
+  quoteTimer=setInterval(updateCountdown,1000)
+ }catch(error){
+  if(request!==quoteRequest)return
+  status.textContent=error instanceof Error?error.message:'Le devis est indisponible. Réessaie.'
+  renew.hidden=false
+ }
+}
+
+function updateCountdown(){
+ if(!quote)return
+ const seconds=quote.quote_expires_at-Math.floor(Date.now()/1000)
+ const status=checkout.querySelector('#quoteStatus')
+ const staleRateNotice=quoteStale?'Taux de secours récent ; vérifie le montant avant d’envoyer. ':''
+ if(seconds>0){
+  status.textContent=staleRateNotice+'Devis valable '+Math.floor(seconds/60)+' min '+String(seconds%60).padStart(2,'0')+' s. Envoie exactement le montant affiché.'
+ }else{
+  status.textContent=staleRateNotice+'Devis expiré. Si tu as déjà envoyé le montant affiché, soumets le hash ; sinon renouvelle le devis avant de payer.'
+ }
+}
+
+async function submitPayment(event){
+ event.preventDefault()
+ const form=event.currentTarget
+ const button=form.querySelector('[type=submit]')
+ const error=checkout.querySelector('#paymentError')
+ error.textContent=''
+ if(!quote){error.textContent='Calcule d’abord un devis.';return}
+ button.disabled=true
+ button.textContent='Envoi de la commande…'
+ try{
+  const response=await fetch('/member/checkout',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','X-Store':'member'},
+   body:JSON.stringify({quoteId:quote.id,transactionId:checkout.querySelector('#transactionId').value.trim()})
+  })
+  const result=await response.json()
+  if(!response.ok)throw Error(result.message||'La commande n’a pas pu être envoyée.')
+  if(!result.id)throw Error('Réponse de commande invalide. Recharge la page avant de réessayer.')
+  location.assign('/merci?order='+encodeURIComponent(result.id))
+ }catch(reason){
+  error.textContent=reason instanceof Error?reason.message:'Une erreur est survenue. Vérifie ta connexion et réessaie.'
+  button.disabled=false
+  button.textContent='Envoyer le hash et suivre le paiement'
+ }
 }
 
 async function loadCheckout(){
@@ -33,54 +111,73 @@ async function loadCheckout(){
   const catalog=await catalogResponse.json()
   const member=await memberResponse.json()
   if(!member.username){
-   showError('Connecte-toi pour accéder à ton panier.')
+   showError('Connecte-toi pour accéder à ton panier.',true)
    checkout.insertAdjacentHTML('beforeend','<p><a class="back" href="/shop#connexion">Se connecter</a></p>')
    return
   }
-  const items=Array.isArray(catalog.data)?catalog.data:[]
-  const products=Object.fromEntries(items.map(item=>[String(item.id),item]))
-  const lines=(member.cart||[]).map(key=>{
-   const [id,format]=key.split(':')
-   const product=products[id]
-   if(!product||!Object.hasOwn(product.formats,format))return null
-   return {name:product.name,format,price:product.price}
-  }).filter(Boolean)
-  if(!lines.length){
+  cartKeys=Array.isArray(member.cart)?member.cart:[]
+  if(!cartKeys.length){
    showError('Ton panier est vide. Ajoute un produit avant de payer.')
    return
   }
-  const total=lines.reduce((sum,line)=>sum+Math.round(line.price*100),0)/100
+  const products=Object.fromEntries((Array.isArray(catalog.data)?catalog.data:[]).map(item=>[String(item.id),item]))
+  const lines=cartKeys.map(key=>{
+   const [id,format]=key.split(':')
+   const product=products[id]
+   if(!product||!Object.hasOwn(product.formats,format))return null
+   const cents=Math.round(product.price*100)
+   return Number.isSafeInteger(cents)&&cents>=0?{name:product.name,format,cents}:null
+  })
+  if(lines.some(line=>!line)){
+   showError('Un produit de ton panier n’est plus disponible. Retourne à la boutique pour le retirer.')
+   return
+  }
+  totalCents=lines.reduce((sum,line)=>sum+line.cents,0)
+  if(!Number.isSafeInteger(totalCents)||totalCents<1){
+   showError('Le total du panier ne permet pas un paiement crypto. Contacte le support.')
+   return
+  }
   checkout.innerHTML=`
    <div class="order">
     <h2>Récapitulatif</h2>
-    ${lines.map(line=>`<div class="line"><span>${escapeHtml(line.name)}<small>${escapeHtml(line.format)}</small></span><b>${money(line.price)}</b></div>`).join('')}
-    <div class="total"><span>Total à régler</span><strong>${money(total)}</strong></div>
+    ${lines.map(line=>`<div class="line"><span>${escapeHtml(line.name)}<small>${escapeHtml(line.format)}</small></span><b>${money(line.cents/100)}</b></div>`).join('')}
+    <div class="total"><span>Total à régler</span><strong>${money(totalCents/100)}</strong></div>
     <a class="back" href="/shop">Modifier mon panier</a>
    </div>
    <div class="payment">
-    <h2>Choisir une cryptomonnaie</h2>
+    <h2>1. Choisis ton réseau</h2>
     <div class="choices" role="group" aria-label="Cryptomonnaie">
-     ${Object.entries(wallets).map(([currency,wallet])=>`<button type="button" data-currency="${currency}" aria-pressed="false">${currency}<small>${wallet.name}</small></button>`).join('')}
+     ${Object.entries(currencies).map(([currency,coin])=>`<button type="button" data-currency="${currency}" aria-pressed="false">${currency}<small>${coin.name}</small></button>`).join('')}
     </div>
-    <p>Réseau de transfert : <strong id="network"></strong></p>
-    <label for="address">Adresse de réception</label>
-    <div class="address-row"><code id="address"></code><button type="button" id="copy">Copier</button></div>
-    <p class="notice">Le total est indiqué en euros. Calcule son équivalent en cryptomonnaie dans ton portefeuille avant le transfert et vérifie le réseau ainsi que les frais. Le transfert et la livraison doivent être vérifiés manuellement ; cette page ne confirme pas automatiquement un paiement.</p>
-    <div id="copyStatus" role="status" aria-live="polite"></div>
+    <div id="quoteDetails" hidden>
+     <p>Réseau exact : <strong id="network"></strong></p>
+     <label>2. Adresse de réception</label>
+     <div class="address-row"><code id="destination"></code><button type="button" id="copy">Copier</button></div>
+     <p class="amount-due">Montant exact à envoyer <strong id="amountDue"></strong></p>
+     <p id="rate"></p><p id="confirmationInfo"></p>
+     <p id="quoteStatus" role="status" aria-live="polite"></p>
+     <button id="renewQuote" type="button" hidden>Renouveler le devis</button>
+     <form id="paymentForm" hidden>
+      <label for="transactionId">3. Hash de transaction</label>
+      <input id="transactionId" name="transactionId" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" required>
+      <p class="notice">Après l’envoi, soumets le hash immédiatement. La vérification se fait automatiquement sur la blockchain ; aucun fichier n’est livré avant le nombre de confirmations requis.</p>
+      <p id="paymentError" role="alert" aria-live="assertive"></p>
+      <button class="submit" type="submit">Envoyer le hash et suivre le paiement</button>
+     </form>
+     <div id="copyStatus" role="status" aria-live="polite"></div>
+    </div>
    </div>`
-  checkout.querySelectorAll('[data-currency]').forEach(button=>button.onclick=()=>{
-   selected=button.dataset.currency
-   showWallet()
-  })
+  checkout.querySelectorAll('[data-currency]').forEach(button=>button.onclick=()=>requestQuote(button.dataset.currency))
+  checkout.querySelector('#renewQuote').onclick=()=>requestQuote(selected)
+  checkout.querySelector('#paymentForm').onsubmit=submitPayment
   checkout.querySelector('#copy').onclick=async()=>{
    try{
-    await navigator.clipboard.writeText(wallets[selected].address)
+    await navigator.clipboard.writeText(quote.destination)
     checkout.querySelector('#copyStatus').textContent='Adresse copiée.'
    }catch{
     checkout.querySelector('#copyStatus').textContent='Copie impossible. Sélectionne et copie l’adresse affichée.'
    }
   }
-  showWallet()
  }catch(error){
   showError(error instanceof Error?error.message:'Le paiement n’a pas pu être chargé.')
  }

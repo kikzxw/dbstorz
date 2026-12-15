@@ -29,6 +29,12 @@ label{display:block;margin:20px 0 6px;color:#c5c1ca}
 code{min-width:0;flex:1;overflow-wrap:anywhere;align-content:center;padding:12px;background:#09090c;border:1px solid #ffffff20;border-radius:8px;color:#ffc6cb;font-size:13px}
 .address-row button{flex:none}
 .notice{margin:20px 0 0;padding:14px;border:1px solid #7d552a;background:#342518;border-radius:8px;font-size:14px}
+#paymentForm{margin-top:20px}
+#paymentForm .notice{margin-bottom:16px}
+#paymentError{color:#ff8995;min-height:0;margin:8px 0}
+#paymentError:empty{display:none}
+button.submit{width:100%;margin-top:8px;background:#cf1730;border-color:#ef4255;font-weight:700}
+button:disabled{opacity:.6;cursor:wait}
 #copyStatus{min-height:22px;color:#ffd2d7;font-size:14px}
 :focus-visible{outline:2px solid #ffa5ad;outline-offset:3px}
 @media(max-width:740px){#checkout{grid-template-columns:1fr}.intro{margin:24px 0}.brand{font-size:20px}}

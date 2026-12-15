@@ -26,13 +26,14 @@ async function readCatalog(db){
  return {items:stored,version:row.version}
 }
 
-export default {async fetch(req,env){
+export default {
+async scheduled(controller,env,ctx){ctx.waitUntil(verifyPendingPayments(env))},
+async fetch(req,env){
  const u=new URL(req.url),path=['/','/activation','/activation/'].includes(u.pathname)?'/index.html':(/^\/admin\/?$/.test(u.pathname)?'/console.html':u.pathname)
  if(/^\/shop\/?$/.test(path))return new Response(files['/shop.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}})
- if(['/simulation','/simulation/','/simlation','/simlation/'].includes(path))return Response.redirect(new URL('/shop'+u.search,u).href,301)
+ if(['/simulation','/simulation/','/simlation','/simlation/','/simulation.svg'].includes(path))return Response.redirect(new URL('/shop'+u.search,u).href,301)
  if(["/simulation.html","/simulation.css","/simulation.js"].includes(path))return Response.redirect(new URL(path.replace("simulation","achat"),u),301)
  if(path==='/paid'||path==='/paid/')return new Response(files['/achat.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}})
- if(path==='/simulation.svg')return new Response(files[path],{headers:{'Content-Type':'image/svg+xml;charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'none'"}})
  if(path==='/merci'||path==='/commandes'){
  return new Response(files['/receipt.html'],{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}})
  }
@@ -61,7 +62,7 @@ export default {async fetch(req,env){
  if(action==='console'){
  if(!actor)return error('Connexion requise.',403)
  await ensureSchema(env.DB)
- return consoleApi(req,env.DB,actor,data)
+ return consoleApi(req,env.DB,actor,data,env.MEDIA)
  }
  if(!canEdit)return json({},403)
  if(action==='jpg'||action==='bin'){
@@ -69,7 +70,7 @@ export default {async fetch(req,env){
  if(Number(req.headers.get('Content-Length'))>limit)return json({},400)
  const buf=await req.arrayBuffer(),bytes=new Uint8Array(buf)
  if(!bytes.length||bytes.length>limit||(action==='jpg'&&(bytes[0]!==255||bytes[1]!==216)))return json({},400)
- const k='media/'+crypto.randomUUID()+'.'+action;await env.MEDIA.put(k,buf);return json({url:'/'+k})
+ const k='media/'+crypto.randomUUID()+'.'+action;await env.MEDIA.put(k,buf,{metadata:{size:buf.byteLength}});return json({url:'/'+k})
  }
  if(action==='save'){
  const {items,version}=await req.json()

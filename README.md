@@ -1,6 +1,6 @@
 # DB STORZ sur Cloudflare Workers
 
-Ce projet utilise un Worker, une base Cloudflare D1 et un espace Workers KV privé. Les nouvelles commandes sont fermées. Le panier reste disponible. Les membres gardent leurs anciens téléchargements.
+Ce projet utilise un Worker, une base Cloudflare D1 et un espace Workers KV privé. Les paiements crypto sont suivis automatiquement sur la blockchain ; les fichiers ne sont livrés qu’après le nombre de confirmations requis. Les membres gardent leurs anciens téléchargements.
 
 ## 1. Configurer le poste
 
@@ -21,7 +21,7 @@ Le test crée deux comptes fictifs dans un environnement temporaire. La commande
 
 La liaison DB utilise le nom dbstore-members. Wrangler recherche cette base au déploiement et peut la créer si le compte et le jeton de déploiement le permettent. Laisse database_id absent pour ce mode automatique. Si ton compte exige une liaison explicite, crée la base dans D1 ou sélectionne la base existante, puis indique son UUID réel dans database_id. N’utilise pas l’identifiant du compte Cloudflare.
 
-Le premier essai de connexion admin ou membre avec les secrets configurés initialise les tables manquantes à partir de migrations/0001_members.sql. Tu peux aussi exécuter cette migration manuellement dans la console D1. Elle conserve les enregistrements existants. Les futures migrations devront être appliquées séparément.
+Le premier essai de connexion admin ou membre avec les secrets configurés initialise les tables manquantes à partir des migrations incluses. Tu peux aussi exécuter les migrations manuellement dans la console D1. Elles conservent les enregistrements existants. Les futures migrations devront être appliquées séparément.
 
 Après une inscription sur le site hébergé, vérifie le nombre de membres dans la console D1 ou avec la commande suivante.
 
@@ -74,7 +74,9 @@ npx wrangler secret put ADMIN_PASSWORD
 
 ## Paiement par cryptomonnaie
 
-La page `/paid` affiche les adresses publiques de réception BTC, ETH (réseau Ethereum) et LTC définies dans `source/achat.js`. Les adresses de réception sont publiques ; ne configure jamais une clé privée ni une phrase de récupération sur le site. Le client voit le total en euros et doit calculer son équivalent dans son portefeuille. Le Worker ne détecte pas les transactions et ne confirme pas automatiquement les commandes : vérifie chaque transfert manuellement avant toute livraison.
+La page `/paid` crée un devis à montant exact pour BTC, ETH (ETH natif sur Ethereum) ou LTC. Le taux EUR/crypto est récupéré auprès de CoinGecko, mis en cache et conservé avec le devis. Le client envoie le montant affiché à l’adresse de réception puis soumet le hash de transaction. Un cron Worker, exécuté toutes les deux minutes, vérifie le destinataire, le montant et les confirmations auprès des explorateurs Bitcoin/Litecoin et du RPC Ethereum. Les seuils sont de 2 confirmations BTC, 12 ETH et 6 LTC. La page de commande se rafraîchit automatiquement ; une vérification non résolue expire après 24 heures et invite à contacter le support. Les propriétaires peuvent aussi examiner les commandes dans Administration > Commandes. Ne configure jamais une clé privée ni une phrase de récupération sur le site.
+
+Les nouveaux fichiers de commande sont fournis depuis Workers KV après confirmation du paiement. Les commandes historiques de démonstration restent marquées comme archives sans débit. La migration `0004_crypto_orders.sql` crée le stockage des commandes crypto ; elle est appliquée par Wrangler ou lors de l’initialisation D1.
 
 ## Développement local
 

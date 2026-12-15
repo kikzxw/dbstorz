@@ -6,6 +6,8 @@ main{width:min(92%,780px);margin:auto;text-align:center;padding:clamp(34px,6vh,8
 h1{font-size:clamp(33px,6vw,68px);font-weight:950;letter-spacing:-.06em;line-height:1.03;margin:22px 0 15px}
 h1 em{color:#ff4156;font-style:italic}p,time{color:#c1b6bc}p{margin:10px auto 23px}
 .badge{display:inline-block;font:600 11px monospace;letter-spacing:1.8px;color:#ff93a1;border:1px solid #ff647740;background:#ff455515;padding:7px 12px;border-radius:20px}
+.badge.pending{color:#ffd590;border-color:#ffd59055;background:#ffd59012}
+.badge.rejected{color:#ff93a1;border-color:#ff647740;background:#ff455515}
 .seal{width:98px;height:98px;margin:0 auto 20px;position:relative;background:linear-gradient(140deg,#ff6473,#d20925);border:1px solid #ff9aab;border-radius:50%;box-shadow:0 0 0 10px #f1143414,0 0 85px #ff123560;display:grid;place-items:center}
 .seal svg{width:54px}.seal path{stroke-dasharray:75;stroke-dashoffset:0}
 .sheet{max-width:660px;margin:30px auto 26px;background:#17171d;border-radius:18px;border:1px solid #ffffff1a;box-shadow:0 24px 54px #0005;text-align:left;overflow:hidden}

@@ -7,8 +7,8 @@ const error=(message,status=400)=>json({message},status)
 const query=(db,sql,...args)=>db.prepare(sql).bind(...args)
 const withCookie=(name,token,seconds)=>new Response('{}',{headers:{'Cache-Control':'no-store','Set-Cookie':name+'='+token+'; Path=/; Max-Age='+seconds+'; HttpOnly; Secure; SameSite=Lax'}})
 async function ensureSchema(db){
- const row=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE (type='table' AND name IN ('members','sessions','cart_items','demo_orders','attempts','member_access','activity','order_lines','store_owner')) OR (type='trigger' AND name IN ('checkout_clear','cart_insert','cart_delete','order_snapshot'))").first()
- if(row.n!==13)await db.batch(schema.map(sql=>db.prepare(sql)))
+ const row=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE (type='table' AND name IN ('members','sessions','cart_items','demo_orders','attempts','member_access','activity','order_lines','store_owner','crypto_orders')) OR (type='trigger' AND name IN ('checkout_clear','cart_insert','cart_delete','order_snapshot','crypto_order_clear'))").first()
+ if(row.n!==15)await db.batch(schema.map(sql=>db.prepare(sql)))
 }
 async function allowed(req,db){
  await ensureSchema(db)
@@ -59,6 +59,86 @@ function details(items,k){
  const paths=url.startsWith('/base-')&&['CSV','TSV'].includes(e)?Object.keys(binary).filter(p=>p.startsWith(url.split('.')[0]+'.')&&p.endsWith('.'+e.toLowerCase())):[url]
  return {price:Math.round(x.price*100),paths}
 }
+function downloadName(item,path){
+ if(!path.startsWith('/media/'))return path.split('/').pop()||'fichier'
+ const stem=item.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64)||'fichier'
+ const extension={DB:'db',SQL:'sql',SQLite:'sql',MySQL:'sql',PostgreSQL:'sql',JSONL:'jsonl',MD:'md'}[item.format]||item.format.toLowerCase()
+ return stem+'.'+extension
+}
+async function orderFiles(order,env){
+ const paths=JSON.parse(order.files),items=JSON.parse(order.items||'[]')
+ return Promise.all(paths.map(async path=>{
+  const item=items.find(line=>line.paths?.includes(path))
+  let size=Object.hasOwn(binary,path)?Math.floor(binary[path].replace(/=+$/,'').length*3/4):Object.hasOwn(files,path)?enc.encode(files[path]).length:null
+  let available=Object.hasOwn(binary,path)||Object.hasOwn(files,path)
+  if(/^\/media\/[a-f0-9-]+\.bin$/.test(path)){
+   const object=await env.MEDIA.getWithMetadata(path.slice(1),'stream')
+   available=!!object.value
+   size=object.metadata?.size??null
+  }
+  return {path,name:item?downloadName(item,path):path.split('/').pop()||'fichier',size,available}
+ }))
+}
+function cartSnapshot(catalog,keys){
+ const lines=[]
+ let totalCents=0
+ for(const key of keys){
+  const detail=details(catalog,key)
+  if(!detail||!Number.isSafeInteger(detail.price))return null
+  const [id,format]=key.split(':')
+  const product=catalog.find(item=>String(item.id)===id)
+  if(!product)return null
+  totalCents+=detail.price
+  lines.push({key,name:product.name,format,cents:detail.price,paths:detail.paths})
+ }
+ if(!Number.isSafeInteger(totalCents)||totalCents<1)return null
+ return {lines,paths:[...new Set(lines.flatMap(line=>line.paths))],totalCents}
+}
+async function verifyPaymentOrder(env,id){
+ const db=env.DB
+ let order=await query(db,'SELECT * FROM crypto_orders WHERE id=?',id).first()
+ if(!order||order.status!=='pending')return order
+ const now=Math.floor(Date.now()/1000)
+ const gate=await query(db,'UPDATE crypto_orders SET last_checked_at=? WHERE id=? AND status=? AND (last_checked_at IS NULL OR last_checked_at<=?)',now,id,'pending',now-30).run()
+ if(gate.meta.changes!==1)return query(db,'SELECT * FROM crypto_orders WHERE id=?',id).first()
+ const stale=Math.floor(Date.now()/1000)-Math.floor(Date.parse(order.created_at.replace(' ','T')+'Z')/1000)>=cryptoOrderTtl
+ try{
+  const result=await inspectCryptoTransaction(order)
+  if(!result.found){
+   const status=stale?'expired':'pending'
+   const note=stale?'Délai de vérification dépassé. Contacte le support pour vérifier cette transaction.':'Hash pas encore visible sur le réseau. Nouvelle vérification automatique en cours.'
+   await query(db,'UPDATE crypto_orders SET status=?,confirmations=0,verification_error=? WHERE id=? AND status=?',status,note,id,'pending').run()
+  }else if(!result.valid){
+   const [updated]=await db.batch([
+    query(db,"UPDATE crypto_orders SET status='rejected',confirmations=?,verification_error=? WHERE id=? AND status='pending'",result.confirmations,result.reason,id),
+    query(db,"INSERT INTO activity(member_id,event,detail) SELECT member_id,'payment',? FROM crypto_orders WHERE id=? AND status='rejected' AND changes()=1",id+' · rejected',id)
+   ])
+   if(updated.meta.changes!==1)return query(db,'SELECT * FROM crypto_orders WHERE id=?',id).first()
+  }else if(result.confirmations>=result.required){
+   const [updated]=await db.batch([
+    query(db,"UPDATE crypto_orders SET status='paid',confirmations=?,verified_at=CURRENT_TIMESTAMP,verification_error=NULL WHERE id=? AND status='pending'",result.confirmations,id),
+    query(db,"INSERT INTO activity(member_id,event,detail) SELECT member_id,'payment',? FROM crypto_orders WHERE id=? AND status='paid' AND changes()=1",id+' · paid · auto',id)
+   ])
+   if(updated.meta.changes!==1)return query(db,'SELECT * FROM crypto_orders WHERE id=?',id).first()
+  }else{
+   const status=stale?'expired':'pending'
+   const note=stale?'Délai de vérification dépassé. Contacte le support pour vérifier cette transaction.':null
+   await query(db,'UPDATE crypto_orders SET status=?,confirmations=?,verification_error=? WHERE id=? AND status=?',status,result.confirmations,note,id,'pending').run()
+  }
+ }catch(error){
+  console.error('Crypto payment verification',error.name)
+  const note=stale?'Délai de vérification dépassé. Contacte le support pour vérifier cette transaction.':'Vérification réseau temporairement indisponible. Nouvelle tentative automatique en cours.'
+  await query(db,'UPDATE crypto_orders SET status=?,verification_error=? WHERE id=? AND status=?',stale?'expired':'pending',note,id,'pending').run()
+ }
+ return query(db,'SELECT * FROM crypto_orders WHERE id=?',id).first()
+}
+async function verifyPendingPayments(env){
+ const db=env.DB
+ await ensureSchema(db)
+ await query(db,"UPDATE crypto_orders SET status='expired',verification_error='Devis expiré avant soumission du hash.' WHERE status='awaiting_payment' AND quote_expires_at<=unixepoch()").run()
+ const pending=await query(db,"SELECT id FROM crypto_orders WHERE status='pending' ORDER BY COALESCE(last_checked_at,0),created_at LIMIT 12").all()
+ for(const order of pending.results)await verifyPaymentOrder(env,order.id)
+}
 async function memberApi(req,env,u){
  const db=env.DB,action=u.pathname.slice(8)
  if(!['me','download','orders'].includes(action)&&(req.method!=='POST'||req.headers.get('Origin')!==u.origin||req.headers.get('X-Store')!=='member'))return error('Requête refusée.',403)
@@ -87,26 +167,102 @@ async function memberApi(req,env,u){
  if(action==='orders'){
  const order=u.searchParams.get('order')
  if(order){
- const row=await query(db,'SELECT id,total_cents,created_at,files FROM demo_orders WHERE member_id=? AND id=?',m.id,order).first()
- if(!row)return error('Commande introuvable.',404)
- return json({...row,files:JSON.parse(row.files).map(path=>({path,size:binary[path]?Math.floor(binary[path].replace(/=+$/,'').length*3/4):enc.encode(files[path]||'').length}))})
+ let payment=await query(db,'SELECT id,total_cents,created_at,files,items,status,currency,destination,payment_amount,rate_eur,transaction_id,verified_at,quote_expires_at,confirmations,verification_error FROM crypto_orders WHERE member_id=? AND id=?',m.id,order).first()
+ if(payment){
+  if(payment.status==='pending')payment=await verifyPaymentOrder(env,payment.id)
+  return json({...payment,confirmations_required:cryptoConfirmations[payment.currency],files:payment.status==='paid'?await orderFiles(payment,env):[]})
+ }
+ const legacy=await query(db,'SELECT id,total_cents,created_at,files FROM demo_orders WHERE member_id=? AND id=?',m.id,order).first()
+ if(!legacy)return error('Commande introuvable.',404)
+ return json({...legacy,status:'legacy',files:await orderFiles(legacy,env)})
  }
  const page=Math.max(0,Math.min(100000,parseInt(u.searchParams.get('page'),10)||0))
- const result=await query(db,'SELECT id,total_cents,created_at FROM demo_orders WHERE member_id=? ORDER BY rowid DESC LIMIT 21 OFFSET ?',m.id,page*20).all()
+ const result=await query(db,`SELECT id,total_cents,created_at,status,currency,transaction_id FROM (
+  SELECT id,total_cents,created_at,'legacy' status,NULL currency,NULL transaction_id FROM demo_orders WHERE member_id=?
+  UNION ALL
+  SELECT id,total_cents,created_at,status,currency,transaction_id FROM crypto_orders WHERE member_id=? AND transaction_id IS NOT NULL
+ ) ORDER BY created_at DESC,id DESC LIMIT 21 OFFSET ?`,m.id,m.id,page*20).all()
  return json({orders:result.results.slice(0,20),more:result.results.length>20,page})
  }
  if(action==='download'){
- const path=u.searchParams.get('file'),order=await query(db,'SELECT files FROM demo_orders WHERE member_id=? AND id=?',m.id,u.searchParams.get('order')||'').first()
- if(!order||!JSON.parse(order.files).includes(path))return error('Fichier indisponible.',403)
+ const path=u.searchParams.get('file'),orderId=u.searchParams.get('order')||''
+ const payment=await query(db,'SELECT files,items,status FROM crypto_orders WHERE member_id=? AND id=?',m.id,orderId).first()
+ let name
+ if(payment){
+ if(payment.status!=='paid')return error('Paiement non confirmé. Les fichiers seront accessibles après vérification.',403)
+ if(!JSON.parse(payment.files).includes(path))return error('Fichier indisponible.',403)
+ const orderItems=JSON.parse(payment.items)
+ const item=orderItems.find(line=>line.paths?.includes(path))
+ name=item?downloadName(item,path):path.split('/').pop()||'fichier'
+ }else{
+ const legacy=await query(db,'SELECT files FROM demo_orders WHERE member_id=? AND id=?',m.id,orderId).first()
+ if(!legacy||!JSON.parse(legacy.files).includes(path))return error('Fichier indisponible.',403)
+ name=path.split('/').pop()||'fichier'
+ }
  await logEntry(db,m.id,'download',path).run()
- const headers={'Content-Type':'application/octet-stream','Content-Disposition':'attachment','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
+ const headers={'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="'+name.replace(/[^a-zA-Z0-9._-]/g,'_')+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
  if(path==='/test.csv'){
  headers['Content-Type']='text/csv; charset=utf-8'
  headers['Content-Disposition']='attachment; filename="test.csv"'
  }
  if(Object.hasOwn(binary,path))return new Response(Uint8Array.from(atob(binary[path]),c=>c.charCodeAt(0)),{headers})
  if(Object.hasOwn(files,path)&&path.endsWith('.sql'))return new Response(files[path],{headers})
+ if(payment&&/^\/media\/[a-f0-9-]+\.bin$/.test(path)){
+ const file=await env.MEDIA.get(path.slice(1),'stream')
+ return file?new Response(file,{headers}):error('Le fichier est temporairement indisponible. Contacte le support.',404)
+ }
  return error('Fichier indisponible.',403)
+ }
+ if(action==='quote'){
+  if(!await allowed(req,db))return error('Trop de tentatives. Réessaie dans dix minutes.',429)
+  const body=await req.json(),currency=body.currency
+  if(!Object.hasOwn(cryptoAddresses,currency))return error('Choisis BTC, ETH ou LTC.')
+  const keys=(await query(db,'SELECT item FROM cart_items WHERE member_id=? ORDER BY item',m.id).all()).results.map(row=>row.item)
+  if(!keys.length)return error('Ton panier est vide.')
+  if(!Array.isArray(body.items)||body.items.some(key=>typeof key!=='string')||JSON.stringify(body.items)!==JSON.stringify(keys)||!Number.isSafeInteger(body.totalCents))return error('Le panier a changé. Recharge la page de paiement.',409)
+  const catalog=(await readCatalog(db)).items,snapshot=cartSnapshot(catalog,keys)
+  if(!snapshot)return error('Un produit du panier n’est plus disponible.',409)
+  if(snapshot.totalCents!==body.totalCents)return error('Le total a changé. Recharge la page de paiement.',409)
+  const itemsJson=JSON.stringify(snapshot.lines)
+  const existing=await query(db,"SELECT id,total_cents,currency,destination,payment_amount,rate_eur,quote_expires_at FROM crypto_orders WHERE member_id=? AND currency=? AND status='awaiting_payment' AND quote_expires_at>unixepoch() AND items=? ORDER BY created_at DESC LIMIT 1",m.id,currency,itemsJson).first()
+  if(existing)return json({...existing,confirmations_required:cryptoConfirmations[currency]})
+  let quote
+  try{quote=await getEurRate(env,currency)}catch(reason){
+   console.error('Crypto quote',reason.name)
+   return error('Le taux crypto est temporairement indisponible. Réessaie dans quelques instants.',503)
+  }
+  const id=crypto.randomUUID(),rate=quote.rate,rateText=rate.toFixed(8)
+  const paymentAmount=quoteCryptoAmount(snapshot.totalCents,rate,currency)
+  const quoteExpiresAt=Math.floor(Date.now()/1000)+cryptoQuoteTtl
+  await query(db,`INSERT INTO crypto_orders(id,member_id,total_cents,currency,destination,payment_amount,rate_eur,items,files,quote_expires_at)
+   VALUES(?,?,?,?,?,?,?,?,?,?)`,id,m.id,snapshot.totalCents,currency,cryptoAddresses[currency],paymentAmount,rateText,itemsJson,JSON.stringify(snapshot.paths),quoteExpiresAt).run()
+  return json({id,total_cents:snapshot.totalCents,currency,destination:cryptoAddresses[currency],payment_amount:paymentAmount,rate_eur:rateText,quote_expires_at:quoteExpiresAt,confirmations_required:cryptoConfirmations[currency],stale_rate:quote.stale})
+ }
+ if(action==='checkout'){
+  if(!await allowed(req,db))return error('Trop de tentatives. Réessaie dans dix minutes.',429)
+  const body=await req.json(),quoteId=typeof body.quoteId==='string'?body.quoteId:''
+  const transactionId=typeof body.transactionId==='string'?body.transactionId.trim().toLowerCase():''
+  if(!/^[0-9a-f-]{36}$/i.test(quoteId))return error('Devis introuvable.')
+  let order=await query(db,'SELECT * FROM crypto_orders WHERE id=? AND member_id=?',quoteId,m.id).first()
+  if(!order)return error('Devis introuvable.',404)
+  const validTransaction=order.currency==='ETH'?/^0x[0-9a-f]{64}$/.test(transactionId):/^[0-9a-f]{64}$/.test(transactionId)
+  if(!validTransaction)return error('Indique le hash de transaction complet du réseau choisi.')
+  if(order.transaction_id){
+   if(order.transaction_id!==transactionId)return error('Un autre hash est déjà associé à ce devis.',409)
+   return json({id:order.id,status:order.status,confirmations:order.confirmations,confirmations_required:cryptoConfirmations[order.currency]})
+  }
+  const reused=await query(db,'SELECT id,member_id,status FROM crypto_orders WHERE currency=? AND transaction_id=?',order.currency,transactionId).first()
+  if(reused)return reused.member_id===m.id?json({id:reused.id,status:reused.status}):error('Cette transaction a déjà été soumise.',409)
+  const now=Math.floor(Date.now()/1000)
+  if(!['awaiting_payment','expired'].includes(order.status)||order.quote_expires_at<now-cryptoOrderTtl)return error('Ce devis a expiré. Retourne au paiement pour en créer un nouveau.',410)
+  const [submitted]=await db.batch([
+   query(db,`UPDATE crypto_orders SET transaction_id=?,status='pending',last_checked_at=NULL,confirmations=0,verification_error=NULL
+    WHERE id=? AND member_id=? AND status IN ('awaiting_payment','expired') AND transaction_id IS NULL RETURNING id`,transactionId,order.id,m.id),
+   query(db,"INSERT INTO activity(member_id,event,detail) SELECT ?,'order',? WHERE changes()=1",m.id,order.id)
+  ])
+  if(submitted.results.length!==1)return error('Ce devis a déjà été envoyé. Actualise Mes commandes.',409)
+  order=await query(db,'SELECT * FROM crypto_orders WHERE id=?',order.id).first()
+  return json({id:order.id,status:order.status,confirmations:order.confirmations,confirmations_required:cryptoConfirmations[order.currency]})
  }
  const cart=async()=>(await query(db,'SELECT item FROM cart_items WHERE member_id=? ORDER BY item',m.id).all()).results.map(r=>r.item)
  const items=(await readCatalog(env.DB)).items

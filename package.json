@@ -8,7 +8,7 @@
   "type": "module",
   "scripts": {
     "build": "node compile.mjs",
-    "test": "node --check source/shop.js && node compile.mjs && node tests/catalogue.mjs && node tests/cloudflare.mjs",
+    "test": "node --check source/shop.js && node --check source/achat.js && node --check source/receipt.js && node compile.mjs && node tests/catalogue.mjs && node tests/payments.mjs && node tests/cloudflare.mjs",
     "dev": "wrangler dev",
     "check": "wrangler deploy --dry-run"
   }

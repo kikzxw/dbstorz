@@ -19,17 +19,17 @@ assert.match(payment,/Paiement crypto/)
 assert.doesNotMatch(payment,/simulation|Discord|aucun paiement effectué/i)
 assert.match(payment,/id="checkout"/)
 const notice=await worker.fetch(new Request('https://example.test/simulation.svg'),{})
-assert.match(notice.headers.get('Content-Type'),/^image\/svg\+xml/)
-assert.match(await notice.text(),/Merci pour le test/)
+assert.equal(notice.headers.get('Location'),'https://example.test/shop')
 const paymentScript=await page('/achat.js')
 for(const address of [
  'bc1q339hek3kwfhhhyxwv4vxsjr4wdz8evxguln8uq',
  '0xBE7cc7Fe260bb5d4bDE860ce19F6E082814ABd06',
  'ltc1quecff8jtfhllvgg495whz2wnemlyc36jjzur6p'
-])assert.ok(paymentScript.includes(address))
+])assert.ok(!paymentScript.includes(address))
 assert.match(paymentScript,/BTC:/)
 assert.match(paymentScript,/ETH:/)
 assert.match(paymentScript,/LTC:/)
+assert.match(paymentScript,/\/member\/quote/)
 assert.equal(await page('/achat.html'),payment)
 for(const ext of ['css','js']){
  assert.ok(payment.includes('/achat.'+ext))

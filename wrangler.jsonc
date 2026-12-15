@@ -8,5 +8,6 @@
   "d1_databases": [
     {"binding":"DB","database_name":"dbstore-members","migrations_dir":"migrations"}
   ],
-  "kv_namespaces": [{"binding":"MEDIA"}]
+  "kv_namespaces": [{"binding":"MEDIA"}],
+  "triggers": {"crons":["*/2 * * * *"]}
 }
