@@ -17,7 +17,8 @@ function selectServer(index){
   t.tabIndex=t===tab?0:-1
  })
  panel.setAttribute('aria-labelledby',tab.id)
- panel.querySelector('h2').textContent='Serveur '+(index+1)
+ const serverName=tab.lastChild.textContent.trim()
+ panel.querySelector('h2').textContent=serverName
  statusText.textContent=''
  photo.hidden=actions.hidden=!invite
  const placeholder=panel.querySelector('strong')
@@ -27,16 +28,16 @@ function selectServer(index){
  const links=actions.querySelectorAll('a')
  if(invite){
   photo.src=invite.image
-  photo.alt='QR code Discord du serveur '+(index+1)
+  photo.alt='QR code Discord du serveur '+serverName
   links.forEach(a=>a.href=invite.url)
   links[1].textContent=invite.url.slice(8)
-  message.textContent='Scanne le QR code ou utilise le lien pour rejoindre le serveur '+(index+1)+'.'
+  message.textContent='Scanne le QR code ou utilise le lien pour rejoindre le serveur '+serverName+'.'
  }else{
   photo.removeAttribute('src')
   photo.alt=''
   links.forEach(a=>a.removeAttribute('href'))
   links[1].textContent=''
-  message.textContent='L’invitation du serveur '+(index+1)+' n’est pas encore disponible.'
+  message.textContent='L’invitation du serveur '+serverName+' n’est pas encore disponible.'
  }
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)panel.animate([{opacity:.55,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:200})
 }
