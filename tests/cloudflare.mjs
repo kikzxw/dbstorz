@@ -2,14 +2,14 @@ import { Miniflare,convertV4MiniflareOptions } from 'miniflare'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const admin=crypto.randomUUID()
-const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'dbstore',modules:true,scriptPath:'worker/index.js',compatibilityDate:'2026-04-01',d1Databases:['DB'],r2Buckets:['BUCKET'],bindings:{MEMBER_PEPPER:crypto.randomUUID(),ADMIN_PASSWORD:admin}}]}))
+const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'dbstorz',modules:true,scriptPath:'worker/index.js',compatibilityDate:'2026-04-01',d1Databases:['DB'],r2Buckets:['BUCKET'],bindings:{MEMBER_PEPPER:crypto.randomUUID(),ADMIN_PASSWORD:admin}}]}))
 const origin='https://store.example'
 const call=(path,cookie='',body,role='member')=>mf.dispatchFetch(origin+path,{method:body?'POST':'GET',headers:{cookie,origin,'X-Store':role},body:body?JSON.stringify(body):undefined})
 const post=(action,cookie,body={})=>call('/member/'+action,cookie,body)
 const cookie=async response=>{assert.equal(response.status,200);const value=response.headers.get('set-cookie');assert.match(value,/HttpOnly/);assert.match(value,/Secure/);return value.split(';')[0]}
 try{
  const db=await mf.getD1Database('DB')
- for(const stmt of readFileSync('migrations/0001_members.sql','utf8').trim().split(/;\n(?=CREATE )/))await db.prepare(stmt).run()
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name='members'").first()).n,0)
  const initial=await (await call('/api')).json()
  assert.equal(initial.data.length,6)
  for(let action of ['add','remove','checkout'])assert.equal((await post(action,'')).status,401)
@@ -18,6 +18,8 @@ try{
  assert.equal((await call('/member/download')).status,401)
  const credentials={username:'testA',password:crypto.randomUUID()}
  let a=await cookie(await post('register','',credentials))
+ // A subsequent explicit migration must preserve accounts and active sessions.
+ for(const stmt of readFileSync('migrations/0001_members.sql','utf8').trim().split(/;\n(?=CREATE )/))await db.prepare(stmt).run()
  assert.equal((await post('register','',credentials)).status,409)
  const b=await cookie(await post('register','',{username:'testB',password:crypto.randomUUID()}))
  assert.equal((await post('add',a,{item:'999:CSV'})).status,400)

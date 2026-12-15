@@ -17,20 +17,11 @@ npx wrangler whoami
 
 Le test crée deux comptes fictifs dans un environnement temporaire. La commande check compile sans déployer. Vérifie le compte Cloudflare affiché avant les commandes distantes.
 
-## 2. Créer la base des membres
+## 2. Base des membres
 
-```bash
-npx wrangler d1 create dbstore-members
-```
+La liaison DB utilise le nom dbstore-members. Wrangler recherche cette base au déploiement et peut la créer si le compte et le jeton de déploiement le permettent. Laisse database_id absent pour ce mode automatique. Si ton compte exige une liaison explicite, crée la base dans D1 ou sélectionne la base existante, puis indique son UUID réel dans database_id. N’utilise pas l’identifiant du compte Cloudflare.
 
-Dans wrangler.jsonc, conserve une seule entrée dans d1_databases avec binding DB et database_name dbstore-members. Remplace la valeur de database_id composée de zéros par l’UUID indiqué par Cloudflare. Si Wrangler propose d’ajouter une deuxième entrée, refuse cet ajout. Si la base existe déjà, retrouve son UUID avec `npx wrangler d1 list`.
-
-```bash
-npx wrangler d1 migrations apply DB --remote
-npx wrangler d1 execute DB --remote --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-```
-
-La migration migrations/0001_members.sql crée members, sessions, cart_items, demo_orders et attempts. Les tables supplémentaires de Cloudflare sont normales. Ne relance pas le fichier SQL à la main. Pour une évolution, ajoute une migration numérotée. Le déploiement Git ne lance pas les migrations distantes.
+Le premier essai de connexion admin ou membre avec les secrets configurés initialise les tables manquantes à partir de migrations/0001_members.sql. Tu peux aussi exécuter cette migration manuellement dans la console D1. Elle conserve les enregistrements existants. Les futures migrations devront être appliquées séparément.
 
 Après une inscription sur le site hébergé, vérifie le nombre de membres dans la console D1 ou avec la commande suivante.
 
@@ -38,9 +29,9 @@ Après une inscription sur le site hébergé, vérifie le nombre de membres dans
 npx wrangler d1 execute DB --remote --command "SELECT COUNT(*) AS membres FROM members"
 ```
 
-## 3. Créer le stockage des produits
+## 3. Vérifier le stockage des produits
 
-Active R2 dans le tableau de bord Cloudflare si nécessaire. Vérifie les conditions du compte avant d’activer un service facturé. Garde le bucket privé, sans URL publique.
+Active R2 dans le tableau de bord Cloudflare si nécessaire. Vérifie les conditions du compte avant d’activer un service facturé. Garde le bucket privé, sans URL publique. Si le bucket dbstore-files manque, crée-le avec cette commande.
 
 ```bash
 npx wrangler r2 bucket create dbstore-files
@@ -50,7 +41,7 @@ Le nom du bucket doit correspondre à bucket_name et la liaison doit rester BUCK
 
 ## 4. Mettre à jour la configuration
 
-Après avoir renseigné l’identifiant D1 dans wrangler.jsonc, vérifie les changements puis envoie la configuration sur GitHub.
+En cas de modification manuelle de wrangler.jsonc, vérifie les changements puis envoie la configuration sur GitHub.
 
 ```bash
 git add wrangler.jsonc
@@ -63,11 +54,11 @@ Le dépôt est public. Garde les secrets dans Cloudflare. Ne publie pas de donn�
 
 ## 5. Relier GitHub à Cloudflare
 
-Dans Workers & Pages, crée un Worker depuis GitHub et autorise uniquement le dépôt dbstorz. Sélectionne main comme branche de production, la racine du dépôt comme dossier de travail et dbstore comme nom. Choisis Node.js 24 ou 26 pour le build (variable NODE_VERSION si nécessaire). Utilise `npm run build` comme commande de compilation et `npx wrangler deploy` pour le déploiement. Désactive les builds de prévisualisation des autres branches pour éviter de partager les données de production. Vérifie les liaisons DB et BUCKET après le déploiement. Les comptes et l’administration restent bloqués tant que leurs secrets manquent.
+Dans Workers & Pages, crée un Worker depuis GitHub et autorise uniquement le dépôt dbstorz. Sélectionne main comme branche de production, la racine du dépôt comme dossier de travail et dbstorz comme nom. Choisis Node.js 24 ou 26 pour le build (variable NODE_VERSION si nécessaire). Utilise `npm run build` comme commande de compilation et `npx wrangler deploy` pour le déploiement. Désactive les builds de prévisualisation des autres branches pour éviter de partager les données de production. Vérifie les liaisons DB et BUCKET après le déploiement. Les comptes et l’administration restent bloqués tant que leurs secrets manquent.
 
 ## 6. Configurer les secrets du Worker
 
-Dans Workers & Pages, ouvre dbstore, puis Settings > Variables and Secrets. Ajoute deux valeurs distinctes de type Secret dans l’environnement de production du Worker. Ce sont des secrets d’exécution. Utilise un gestionnaire de mots de passe et garde une copie sûre.
+Dans Workers & Pages, ouvre dbstorz, puis Settings > Variables and Secrets. Ajoute deux valeurs distinctes de type Secret dans l’environnement de production du Worker. Ce sont des secrets d’exécution. Utilise un gestionnaire de mots de passe et garde une copie sûre.
 
 - MEMBER_PEPPER doit contenir au moins 32 caractères aléatoires. Le changer sans migration empêche les comptes existants de se reconnecter.
 - ADMIN_PASSWORD doit contenir de 20 à 128 caractères aléatoires. Ce mot de passe ouvre le panneau Admin. Un compte membre ne donne aucun droit administrateur.

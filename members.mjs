@@ -6,7 +6,12 @@ const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
 const error=(message,status=400)=>json({message},status)
 const query=(db,sql,...args)=>db.prepare(sql).bind(...args)
 const withCookie=(name,token,seconds)=>new Response('{}',{headers:{'Cache-Control':'no-store','Set-Cookie':name+'='+token+'; Path=/; Max-Age='+seconds+'; HttpOnly; Secure; SameSite=Lax'}})
+async function ensureSchema(db){
+ const row=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE (type='table' AND name IN ('members','sessions','cart_items','demo_orders','attempts')) OR (type='trigger' AND name='checkout_clear')").first()
+ if(row.n!==6)await db.batch(schema.map(sql=>db.prepare(sql)))
+}
 async function allowed(req,db){
+ await ensureSchema(db)
  const now=Math.floor(Date.now()/1000),bucket=Math.floor(now/600)
  const key=await sha((req.headers.get('CF-Connecting-IP')||'local')+':'+bucket)
  const result=await query(db,'INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=attempts+1 RETURNING attempts',key,600*(bucket+1)).first()
