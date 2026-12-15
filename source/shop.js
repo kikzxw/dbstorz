@@ -36,7 +36,7 @@ const find=id=>items.find(x=>x.id===Number(id))
 function show(t,s,wide=false){modal.classList.toggle('wide',wide);heading.textContent=t;panel.innerHTML=s;msg.textContent='';if(!modal.open)modal.showModal();modal.scrollTop=0;heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"none"}],{duration:210,easing:"ease-out"})}
 const label=e=>({MD:'Markdown (.md)',DB:'SQLite (.db)',SQLite:'SQLite (.sql)',MySQL:'MySQL (.sql)',PostgreSQL:'PostgreSQL (.sql)'})[e]||e
 let chosen=new URLSearchParams(location.search).get('format')||''
-const buyButton='<button type="button" class="red buyTest" onclick="location.assign(\'/simulation\')" title="Voir la simulation">Acheter</button>'
+const buyButton='<button type="button" class="red buyTest" onclick="location.assign(\'/paid\')" title="Voir la simulation">Acheter</button>'
 const lookupField=document.getElementById('lookup')
 const normalizeSearch=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 if(lookupField){
