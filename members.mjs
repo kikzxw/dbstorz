@@ -7,8 +7,8 @@ const error=(message,status=400)=>json({message},status)
 const query=(db,sql,...args)=>db.prepare(sql).bind(...args)
 const withCookie=(name,token,seconds)=>new Response('{}',{headers:{'Cache-Control':'no-store','Set-Cookie':name+'='+token+'; Path=/; Max-Age='+seconds+'; HttpOnly; Secure; SameSite=Lax'}})
 async function ensureSchema(db){
- const row=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE (type='table' AND name IN ('members','sessions','cart_items','demo_orders','attempts','member_access','activity','order_lines')) OR (type='trigger' AND name IN ('checkout_clear','cart_insert','cart_delete','order_snapshot'))").first()
- if(row.n!==12)await db.batch(schema.map(sql=>db.prepare(sql)))
+ const row=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE (type='table' AND name IN ('members','sessions','cart_items','demo_orders','attempts','member_access','activity','order_lines','store_owner')) OR (type='trigger' AND name IN ('checkout_clear','cart_insert','cart_delete','order_snapshot'))").first()
+ if(row.n!==13)await db.batch(schema.map(sql=>db.prepare(sql)))
 }
 async function allowed(req,db){
  await ensureSchema(db)
@@ -22,7 +22,7 @@ async function member(req,db){
  const token=req.headers.get('Cookie')?.match(/(?:^|; *)__Host-dbmember=([0-9a-f]{64})(?:;|$)/)?.[1]
  if(!token)return null
  await ensureSchema(db)
- return query(db,"SELECT m.id,m.username,s.token_hash,coalesce(a.role,'member') role FROM sessions s JOIN members m ON m.id=s.member_id LEFT JOIN member_access a ON a.member_id=m.id WHERE s.token_hash=? AND s.expires_at>unixepoch() AND coalesce(a.suspended,0)=0",await sha(token)).first()
+ return query(db,"SELECT m.id,m.username,s.token_hash,CASE WHEN m.id=(SELECT member_id FROM store_owner WHERE singleton=1) THEN 'owner' ELSE coalesce(a.role,'member') END role FROM sessions s JOIN members m ON m.id=s.member_id LEFT JOIN member_access a ON a.member_id=m.id WHERE s.token_hash=? AND s.expires_at>unixepoch() AND coalesce(a.suspended,0)=0",await sha(token)).first()
 }
 async function authenticate(req,env,action){
  const db=env.DB
@@ -65,6 +65,21 @@ async function memberApi(req,env,u){
  if(['register','login'].includes(action))return authenticate(req,env,action)
  const m=await member(req,db)
  if(!m)return action==='me'?json({username:'',cart:[]}):error('Connecte-toi pour continuer.',401)
+ if(action==='activate'){
+ if(!env.ADMIN_PASSWORD||env.ADMIN_PASSWORD.length<20)return error('Activation non configurée.',503)
+ if(!await allowed(req,db))return error('Trop de tentatives. Réessaie dans dix minutes.',429)
+ const {pass,username}=await req.json()
+ if(username!==m.username||typeof pass!=='string'||pass.length>128||!equal(await sha(pass),await sha(env.ADMIN_PASSWORD)))return error('Activation refusée. Vérifie le compte et le code.',403)
+ const token=random(),hash=await sha(token)
+ const [created]=await db.batch([
+ query(db,'INSERT OR IGNORE INTO store_owner(singleton,member_id) SELECT 1,member_id FROM sessions WHERE token_hash=? AND member_id=? AND expires_at>unixepoch()',m.token_hash,m.id),
+ query(db,'INSERT INTO sessions SELECT ?,?,unixepoch()+604800 WHERE changes()=1',hash,m.id),
+ query(db,'DELETE FROM sessions WHERE member_id=? AND token_hash<>? AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=?)',m.id,hash,hash),
+ query(db,"INSERT INTO activity(member_id,event) SELECT ?, 'owner_link' WHERE EXISTS(SELECT 1 FROM sessions WHERE token_hash=?)",m.id,hash)
+ ])
+ if(!created.meta.changes)return error('Le compte propriétaire est déjà associé ou la session a expiré.',409)
+ return withCookie(sessionCookie,token,604800)
+ }
  if(action==='logout'){
  await db.batch([query(db,'DELETE FROM sessions WHERE token_hash=?',m.token_hash),logEntry(db,m.id,'logout')])
  return withCookie(sessionCookie,'',0)
@@ -83,7 +98,7 @@ async function memberApi(req,env,u){
  if(action==='me'){
  const keys=await cart(),invalid=keys.filter(k=>!details(items,k))
  if(invalid.length)await query(db,'DELETE FROM cart_items WHERE member_id=? AND item IN (SELECT value FROM json_each(?))',m.id,JSON.stringify(invalid)).run()
- return json({username:m.username,cart:keys.filter(k=>!invalid.includes(k))})
+ return json({username:m.username,role:m.role,cart:keys.filter(k=>!invalid.includes(k))})
  }
  const body=await req.json()
  if(action==='add'||action==='remove'){
@@ -92,7 +107,7 @@ async function memberApi(req,env,u){
  if((await cart()).length>=50)return error('Panier limité à 50 articles.')
  await query(db,'INSERT OR IGNORE INTO cart_items VALUES(?,?)',m.id,body.item).run()
  }else await query(db,'DELETE FROM cart_items WHERE member_id=? AND item=?',m.id,String(body.item)).run()
- return json({cart:await cart()})
+ return json({role:m.role,cart:await cart()})
  }
  if(action==='checkout'){
  const keys=await cart(),lines=keys.map(k=>details(items,k))

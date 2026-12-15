@@ -4,13 +4,14 @@ async function consoleApi(req,db,actor,products){
  const {section='home',id=null,page=0,search='',kind='',operation,role,suspended}=await req.json()
  if(!Number.isSafeInteger(page)||page<0||page>100000||typeof search!=='string'||search.length>80||typeof kind!=='string'||(id!==null&&(!Number.isSafeInteger(id)||id<1)))return error('Filtre incorrect.')
  const owner=actor.role==='owner'
- const profile=async()=>query(db,`SELECT m.id,m.username,m.created_at,coalesce(a.role,'member') role,coalesce(a.suspended,0) suspended,
+ const profile=async()=>query(db,`SELECT m.id,m.username,m.created_at,CASE WHEN m.id=(SELECT member_id FROM store_owner WHERE singleton=1) THEN 'owner' ELSE coalesce(a.role,'member') END role,coalesce(a.suspended,0) suspended,
  (SELECT count(*) FROM sessions WHERE member_id=m.id AND expires_at>unixepoch()) sessions,
  (SELECT count(*) FROM demo_orders WHERE member_id=m.id) orders,
  (SELECT count(*) FROM cart_items WHERE member_id=m.id) cart
  FROM members m LEFT JOIN member_access a ON a.member_id=m.id WHERE m.id=?`,id).first()
  if(operation){
  if(!owner)return error('Accès propriétaire requis.',403)
+ if(id===actor.id)return error('Le compte propriétaire est protégé.',403)
  const target=await profile()
  if(!target)return error('Membre introuvable.',404)
  const batch=[]
@@ -37,11 +38,11 @@ async function consoleApi(req,db,actor,products){
  result.days=(await db.prepare("SELECT substr(created_at,1,10) day,count(*) n FROM activity WHERE created_at>=date('now','-6 day') GROUP BY 1 ORDER BY 1").all()).results
  }
  if(section==='members'){
- stmt=query(db,`SELECT m.id,m.username,m.created_at,coalesce(a.role,'member') role,coalesce(a.suspended,0) suspended,
+ stmt=query(db,`SELECT m.id,m.username,m.created_at,CASE WHEN m.id=(SELECT member_id FROM store_owner WHERE singleton=1) THEN 'owner' ELSE coalesce(a.role,'member') END role,coalesce(a.suspended,0) suspended,
  (SELECT max(created_at) FROM activity WHERE member_id=m.id AND event IN ('login','register')) last_login,
  (SELECT count(*) FROM demo_orders WHERE member_id=m.id) orders,
  (SELECT count(*) FROM cart_items WHERE member_id=m.id) cart
- FROM members m LEFT JOIN member_access a ON a.member_id=m.id `+filter+"AND (?='' OR coalesce(a.role,'member')=? OR (?='suspended' AND a.suspended=1) OR (?='connected' AND EXISTS (SELECT 1 FROM sessions WHERE member_id=m.id AND expires_at>unixepoch()))) ORDER BY m.id DESC"+options,...args.slice(0,5),kind,kind,21,page*20)
+ FROM members m LEFT JOIN member_access a ON a.member_id=m.id `+filter+"AND (?='' OR CASE WHEN m.id=(SELECT member_id FROM store_owner WHERE singleton=1) THEN 'owner' ELSE coalesce(a.role,'member') END=? OR (?='suspended' AND a.suspended=1) OR (?='connected' AND EXISTS (SELECT 1 FROM sessions WHERE member_id=m.id AND expires_at>unixepoch()))) ORDER BY m.id DESC"+options,...args.slice(0,5),kind,kind,21,page*20)
  }else if(section==='orders'){
  stmt=query(db,`SELECT o.id,o.member_id,m.username,o.created_at,o.total_cents,o.files,l.items FROM demo_orders o JOIN members m ON m.id=o.member_id LEFT JOIN order_lines l ON o.id=l.order_id `+filter+"ORDER BY o.rowid DESC"+options,id,id,search,21,page*20)
  }else if(section==='carts'){

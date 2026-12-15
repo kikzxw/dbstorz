@@ -55,7 +55,7 @@ Dans Workers & Pages, crée un Worker depuis GitHub et autorise uniquement le d�
 Dans Workers & Pages, ouvre dbstorz, puis Settings > Variables and Secrets. Ajoute deux valeurs distinctes de type Secret dans l’environnement de production du Worker. Ce sont des secrets d’exécution. Utilise un gestionnaire de mots de passe et garde une copie sûre.
 
 - MEMBER_PEPPER doit contenir au moins 32 caractères aléatoires. Le changer sans migration empêche les comptes existants de se reconnecter.
-- ADMIN_PASSWORD doit contenir de 20 à 128 caractères aléatoires. Ce mot de passe ouvre le panneau Admin. Un compte membre ne donne aucun droit administrateur.
+- ADMIN_PASSWORD doit contenir de 20 à 128 caractères aléatoires. Ce code sert uniquement à l’activation initiale. Ouvre la page /activation, connecte-toi avec ton compte membre, vérifie le pseudo affiché et confirme avec ce code. La liaison est unique. Par la suite, connecte-toi avec ton compte membre puis clique sur Admin. Le code seul ne permet plus de se connecter.
 
 Enregistre et déploie les changements. Alternative après création du Worker, saisir les valeurs aux invites privées de Wrangler.
 

@@ -3,5 +3,5 @@ const read=p=>fs.readFileSync(p,'utf8')
 const files=Object.fromEntries(fs.readdirSync('source').filter(x=>/\.(js|css|html|sql)$/.test(x)).map(x=>['/'+x,read('source/'+x)]))
 fs.mkdirSync('worker',{recursive:true})
 // Keep the trigger body together when preparing individual D1 statements.
-const schema=(read('migrations/0001_members.sql')+'\n'+read('migrations/0002_admin.sql')).trim().split(/;\s*(?=CREATE )/)
+const schema=(read('migrations/0001_members.sql')+'\n'+read('migrations/0002_admin.sql')+'\n'+read('migrations/0003_owner.sql')).trim().split(/;\s*(?=CREATE )/)
 fs.writeFileSync('worker/index.js','const schema='+JSON.stringify(schema)+',binary='+read('templates.json')+',defaults='+read('catalog.json')+',files='+JSON.stringify(files)+';\n'+read('members.mjs')+'\n'+read('admin-api.mjs')+'\n'+read('server.mjs'))

@@ -12,7 +12,11 @@ async function readCatalog(db){
 }
 
 export default {async fetch(req,env){
- const u=new URL(req.url),path=u.pathname==='/'?'/index.html':(/^\/admin\/?$/.test(u.pathname)?'/console.html':u.pathname)
+ const u=new URL(req.url),path=['/','/activation','/activation/'].includes(u.pathname)?'/index.html':(/^\/admin\/?$/.test(u.pathname)?'/console.html':u.pathname)
+ if(path==='/console.html'){
+ const viewer=await member(req,env.DB)
+ if(!viewer||!['owner','manager','support'].includes(viewer.role))return new Response(null,{status:303,headers:{Location:viewer?'/':'/#connexion','Cache-Control':'no-store'}})
+ }
  if(path.startsWith('/member/')){
  try{return await memberApi(req,env,u)}catch(e){if(e instanceof SyntaxError)return error('Requête invalide.');console.error('Member API',e.name);return error('Service membres indisponible. Vérifie D1.',503)}
  }
@@ -22,34 +26,21 @@ export default {async fetch(req,env){
  const f=await env.MEDIA.get(path.slice(1),'stream');return f?new Response(f,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff'}}):new Response(null,{status:404})}
  if(path!='/api')return new Response(null,{status:404})
 
- const auth=env.ADMIN_PASSWORD
  const {items:data,version:currentVersion}=await readCatalog(env.DB)
-
- const cookie=req.headers.get('Cookie')?.match(/(?:^|; *)__Host-dbadmin=([a-f0-9-]+)/)?.[1]
- const session=cookie&&await query(env.DB,'SELECT version FROM store_state WHERE key=? AND expires>unixepoch()',await sha(cookie)).first(),admin=!!session&&!!auth&&session.version===await sha(auth)
- const delegated=admin?null:await member(req,env.DB)
- const actor=admin?{role:'owner',username:'Propriétaire',id:null}:delegated&&['manager','support'].includes(delegated.role)?{role:delegated.role,username:delegated.username,id:delegated.id}:null
+ const delegated=await member(req,env.DB)
+ const admin=delegated?.role==='owner'
+ const actor=delegated&&['owner','manager','support'].includes(delegated.role)?{role:delegated.role,username:delegated.username,id:delegated.id}:null
  const canEdit=admin||actor?.role==='manager'
  if(req.method==='GET')return json({admin,setup:false,data:canEdit?data:data.filter(x=>x.live),version:currentVersion})
  if(req.method!=='POST')return error('Méthode refusée.',405)
  if(req.headers.get('X-Store')!=='admin'||req.headers.get('Origin')!==u.origin)return json({},403)
  const action=u.searchParams.get('action')
- if(action==='login'){
- if(!auth||auth.length<20)return json({},503)
- if(!await allowed(req,env.DB))return json({},429)
- const {pass}=await req.json()
- if(typeof pass!=='string'||!equal(await sha(pass),await sha(auth)))return json({},403)
- const token=crypto.randomUUID()
- await env.DB.batch([env.DB.prepare('DELETE FROM store_state WHERE expires<=unixepoch()'),query(env.DB,"INSERT INTO store_state VALUES(?,'',?,unixepoch()+3600)",await sha(token),await sha(auth)),logEntry(env.DB,null,'admin_login')])
- return withCookie('__Host-dbadmin',token,3600)
- }
  if(action==='console'){
  if(!actor)return error('Connexion requise.',403)
  await ensureSchema(env.DB)
  return consoleApi(req,env.DB,actor,data)
  }
  if(!canEdit)return json({},403)
- if(action==='logout'&&admin){await ensureSchema(env.DB);await env.DB.batch([query(env.DB,'DELETE FROM store_state WHERE key=?',await sha(cookie)),logEntry(env.DB,null,'admin_logout')]);return withCookie('__Host-dbadmin','',0)}
  if(action==='jpg'||action==='bin'){
  const limit=action==='jpg'?3000000:25000000
  if(Number(req.headers.get('Content-Length'))>limit)return json({},400)

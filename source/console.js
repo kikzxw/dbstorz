@@ -2,16 +2,11 @@ const $=id=>document.getElementById(id)
 const titles={home:'Vue d’ensemble',members:'Utilisateurs',carts:'Paniers actifs',history:'Historique des paniers',orders:'Commandes',activity:'Journal d’activité',products:'Produits'}
 const icons=['◫','◎','▱','↺','▤','≋','◇']
 const roles={member:'Membre',support:'Support',manager:'Gestionnaire',owner:'Propriétaire'}
-const events={register:'Inscription',login:'Connexion',logout:'Déconnexion',add:'Ajout au panier',remove:'Sortie du panier',order:'Commande simulée',download:'Téléchargement',access:'Accès modifié',revoke:'Sessions fermées',catalog:'Catalogue modifié',admin_login:'Connexion admin',admin_logout:'Déconnexion admin'}
+const events={owner_link:'Activation propriétaire',register:'Inscription',login:'Connexion',logout:'Déconnexion',add:'Ajout au panier',remove:'Sortie du panier',order:'Commande simulée',download:'Téléchargement',access:'Accès modifié',revoke:'Sessions fermées',catalog:'Catalogue modifié',admin_login:'Connexion admin',admin_logout:'Déconnexion admin'}
 const when=v=>v?new Date(v.replace(' ','T')+'Z').toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'—'
 let actor=null,view='home',selected=null,pageNo=0,searchTerm='',kind='',generation=0
 function options(map,v){return Object.entries(map).map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('')}
-function login(){
- actor=null;items=[];state={};modal.close();$('panel').replaceChildren();$('sections').replaceChildren();$('leave').hidden=$('refresh').hidden=true
- $('identity').textContent='ACCÈS RESTREINT';$('pageTitle').textContent='Administration'
- $('content').innerHTML=`<form class="box login" id="adminForm"><h2>Connexion propriétaire</h2><p>Utilise le mot de passe administrateur de DB STORZ.</p><label>Mot de passe<input type="password" id="secret" autocomplete="current-password" required minlength="20" maxlength="128"></label><button class="red">Se connecter →</button><p>Support ou gestionnaire ? Connecte-toi depuis <a class="link" href="/">Mon compte dans la boutique</a>, puis reviens sur cette page.</p></form>`
- $('adminForm').onsubmit=async e=>{e.preventDefault();try{await api('login',{pass:$('secret').value});await navigate('home')}catch(err){$('feedback').textContent=err.message}}
-}
+function login(){location.replace('/')}
 function navigate(next,id=null,filter=''){
  view=next;selected=id;searchTerm='';kind=filter;pageNo=0
  history.replaceState(null,'','#'+next+(id?'/'+id:''))
@@ -58,7 +53,7 @@ function overview(d){
 function profile(p){
  return `<div class="box"><div class="row"><h2>${esc(p.username)} · #${p.id}</h2>${badge(p)}<button onclick="navigate('members')">Tous les membres</button></div>
  <p>${roles[p.role]} · Inscrit le ${when(p.created_at)} · Sessions actives (${p.sessions}) · Panier (${p.cart}) · Commandes (${p.orders})</p>
- ${actor.role==='owner'?`<div class="tools"><select id="newRole" aria-label="Rôle">${options({member:'Membre',support:'Support',manager:'Gestionnaire'},p.role)}</select><select id="newStatus" aria-label="Statut">${options({active:'Actif',suspended:'Suspendu'},p.suspended?'suspended':'active')}</select><button class="red" onclick="modify('access')">Enregistrer</button><button onclick="modify('revoke')">Fermer les sessions</button></div><small>Support · consultation des dossiers. Gestionnaire · consultation et modification des produits. Toute modification ferme les sessions.</small>`:''}</div>
+ ${actor.role==='owner'&&actor.id!==p.id?`<div class="tools"><select id="newRole" aria-label="Rôle">${options({member:'Membre',support:'Support',manager:'Gestionnaire'},p.role)}</select><select id="newStatus" aria-label="Statut">${options({active:'Actif',suspended:'Suspendu'},p.suspended?'suspended':'active')}</select><button class="red" onclick="modify('access')">Enregistrer</button><button onclick="modify('revoke')">Fermer les sessions</button></div><small>Support · consultation des dossiers. Gestionnaire · consultation et modification des produits. Toute modification ferme les sessions.</small>`:''}</div>
  <div class="tabs">${['activity','carts','history','orders'].map(v=>`<button class="${view===v?'active':''}" onclick="navigate('${v}',${p.id})">${titles[v]}</button>`).join('')}</div>`
 }
 async function modify(operation){
@@ -67,7 +62,7 @@ async function modify(operation){
  $('applyChange').onclick=async()=>{try{$('applyChange').disabled=true;await api('console',{id,operation,role,suspended});modal.close();await refreshPage('Modification enregistrée.')}catch(e){$('msg').textContent=e.message}}
 }
 function toolsBar(){
- const filter=view==='members'?{connected:'Avec session valide',member:'Membres',support:'Support',manager:'Gestionnaires',suspended:'Suspendus'}:view==='activity'?events:view==='history'?{add:events.add,remove:events.remove,order:events.order}:null
+ const filter=view==='members'?{connected:'Avec session valide',owner:'Propriétaire',member:'Membres',support:'Support',manager:'Gestionnaires',suspended:'Suspendus'}:view==='activity'?events:view==='history'?{add:events.add,remove:events.remove,order:events.order}:null
  return `<form class="tools" id="filters">${selected?'':`<input type="search" maxlength="80" id="term" placeholder="Rechercher un pseudo" value="${esc(searchTerm)}">`}${filter?`<select id="kind" aria-label="Filtre"><option value="">Tous</option>${options(filter,kind)}</select>`:''}${!selected||filter?'<button>Filtrer</button>':''}</form>`
 }
 async function refreshPage(note=''){
@@ -77,7 +72,7 @@ async function refreshPage(note=''){
  if(seq!==generation)return
  actor=d.actor
  $('feedback').textContent=note
- $('identity').textContent=actor.role==='owner'?'ESPACE PROPRIÉTAIRE':roles[actor.role].toUpperCase()+' / '+actor.username
+ $('identity').textContent=roles[actor.role].toUpperCase()+' / '+actor.username
  $('leave').hidden=$('refresh').hidden=false
  $('sections').innerHTML=Object.entries(titles).map(([key,title],i)=>key==='products'&&actor.role==='support'?'':`<a href="#${key}" class="${view===key?'active':''}" onclick="event.preventDefault();navigate('${key}')"><i>${icons[i]}</i>${title}</a>`).join('')
  $('pageTitle').textContent=selected?'Fiche utilisateur':titles[view]
@@ -91,12 +86,12 @@ async function refreshPage(note=''){
  const hint=view==='orders'?'Commandes simulées uniquement. Aucun paiement encaissé.':view==='activity'||view==='history'?'Journal sur 90 jours à partir de son activation. Les sorties comprennent les paniers vidés à la commande.':''
  $('content').innerHTML=(d.person?profile(d.person):'')+(hint?'<p>'+hint+'</p>':'')+toolsBar()+table(d.rows)+`<div class="pager"><button ${pageNo?'':'disabled'} onclick="stepPage(-1)">← Précédent</button><small>PAGE ${pageNo+1}</small><button ${d.more?'':'disabled'} onclick="stepPage(1)">Suivant →</button></div>`
  $('filters').onsubmit=e=>{e.preventDefault();searchTerm=$('term')?.value.trim()||'';kind=$('kind')?.value||'';pageNo=0;refreshPage()}
- }catch(e){if(seq!==generation)return;login();$('feedback').textContent=e.message.includes('Accès refusé')?'':e.message}
+ }catch(e){if(seq!==generation)return;if(e.message.includes('Accès refusé'))login();else $('feedback').textContent=e.message}
 }
 function stepPage(step){pageNo+=step;refreshPage()}
 window.openProducts=note=>refreshPage(note)
 $('refresh').onclick=()=>refreshPage()
-$('leave').onclick=async()=>{try{if(actor.role==='owner')await api('logout');else await memberCall('logout',{});generation++;login()}catch(e){$('feedback').textContent=e.message}}
+$('leave').onclick=async()=>{try{await memberCall('logout',{});generation++;login()}catch(e){$('feedback').textContent=e.message}}
 const [initial,uid]=location.hash.slice(1).split('/')
 if(Object.hasOwn(titles,initial))view=initial
 if(['carts','history','activity','orders'].includes(view)&&/^\d+$/.test(uid))selected=Number(uid)

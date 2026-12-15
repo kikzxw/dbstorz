@@ -60,6 +60,8 @@ async function memberCall(action,body){
 }
 function setMember(data){
  user=data.username||''
+ const slot=document.getElementById('adminSlot')
+ slot.innerHTML=!user?'':data.role==='owner'?'<a class="manage" href="/admin">Admin</a>':['support','manager'].includes(data.role)?'<a class="manage" href="/admin">Gestion</a>':''
  cart=Object.fromEntries((data.cart||[]).map(k=>[k,1]))
  document.getElementById('memberName').textContent=user||'Mon compte'
  render()
@@ -86,7 +88,7 @@ async function changeQty(k,d){
  try{
  const result=await memberCall(d>0?'add':'remove',{item:k})
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)count.animate([{transform:'scale(1)'},{transform:'scale(1.45)'},{transform:'scale(1)'}],320)
- setMember({username:user,cart:result.cart});basket()
+ setMember({username:user,role:result.role,cart:result.cart});basket()
  }catch(e){msg.textContent=e.message}
 }
 function account(create=false,pending=''){
@@ -96,7 +98,7 @@ function account(create=false,pending=''){
  signout.onclick=async()=>{try{await memberCall('logout',{});setMember({});modal.close()}catch(e){msg.textContent=e.message}}
  return
  }
- show(create?'Créer un compte':'Connexion',`<p>${pending?'Connecte-toi pour ajouter ce modèle à ton panier.':'Un compte est nécessaire pour le panier et les commandes.'}</p><form id=auth><label>Pseudo<input autocomplete=username required pattern="[a-zA-Z0-9_]{3,24}" title="3 à 24 lettres sans accent, chiffres ou _" id=nick></label><label>Mot de passe<input autocomplete="${create?'new-password':'current-password'}" required type=password minlength=12 maxlength=128 placeholder="12 caractères minimum" id=pw></label><button class=red>${create?'Créer mon compte':'Connexion'}</button></form><button id=swap>${create?'Déjà inscrit ? Connexion':'Créer un compte'}</button>`)
+ show(create?'Créer un compte':'Connexion',`<p>${pending?'Connecte-toi pour ajouter ce modèle à ton panier.':'Connecte-toi avec ton compte DB STORZ.'}</p><form id=auth><label>Pseudo<input autocomplete=username required pattern="[a-zA-Z0-9_]{3,24}" title="3 à 24 lettres sans accent, chiffres ou _" id=nick></label><label>Mot de passe<input autocomplete="${create?'new-password':'current-password'}" required type=password minlength=12 maxlength=128 placeholder="12 caractères minimum" id=pw></label><button class=red>${create?'Créer mon compte':'Connexion'}</button></form><button id=swap>${create?'Déjà inscrit ? Connexion':'Créer un compte'}</button>`)
  document.getElementById('swap').onclick=()=>account(!create,pending)
  auth.onsubmit=async ev=>{
  ev.preventDefault()
@@ -106,7 +108,7 @@ function account(create=false,pending=''){
  const profile=await memberCall('me')
  if(!profile.username)throw Error('Session indisponible. Vérifie que les cookies sont autorisés.')
  setMember(profile)
- if(pending)await changeQty(pending,1);else basket()
+ if(isActivation())return activateOwner(profile);if(pending)await changeQty(pending,1);else modal.close()
  }catch(e){msg.textContent=e.message}finally{button.disabled=false}
  }
 }
@@ -172,4 +174,29 @@ function edit(id){
  await save(id===undefined?[obj,...items]:items.map(y=>y.id===id?obj:y),'Produit enregistré.')
  }catch(e){msg.textContent=e.message}finally{submit.disabled=false;submit.textContent='Enregistrer'}}
 }
-if(document.getElementById('grid'))load().then(()=>memberCall('me').then(setMember).catch(()=>{count.textContent='0'})).catch(()=>{grid.innerHTML='<p>Catalogue indisponible. Actualise la page.</p>'})
+
+function isActivation(){return /^\/activation\/?$/.test(location.pathname)}
+function activateOwner(profile){
+ if(!profile.username)return account()
+ if(profile.role==='owner')return location.replace('/admin')
+ show('Activation unique',`<p>Tu vas associer les droits de propriétaire au compte <b>${esc(profile.username)}</b>. Vérifie ce pseudo avant de confirmer.</p><form id="bindOwner"><label>Code administrateur actuel<input type="password" autocomplete="off" required minlength="20" maxlength="128" id="activationKey"></label><button class="red">Activer mon compte</button></form><button id="switchAccount">Changer de compte</button>`)
+ document.getElementById('switchAccount').onclick=async()=>{try{await memberCall('logout',{});setMember({});account()}catch(e){msg.textContent=e.message}}
+ document.getElementById('bindOwner').onsubmit=async ev=>{
+ ev.preventDefault()
+ const button=ev.target.querySelector('button');button.disabled=true
+ try{
+ await memberCall('activate',{username:profile.username,pass:document.getElementById('activationKey').value})
+ location.replace('/')
+ }catch(e){msg.textContent=e.message;button.disabled=false}
+ }
+}
+if(document.getElementById('grid')){
+ load().then(async()=>{
+ const profile=await memberCall('me')
+ setMember(profile)
+ if(isActivation())activateOwner(profile)
+ else if(location.hash==='#connexion'){history.replaceState(null,'','/');if(!user)account()}
+ }).catch(()=>{grid.innerHTML='<p>Service indisponible. Actualise la page.</p>'})
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+ window.addEventListener('focus',()=>{if(user&&!modal.open)memberCall('me').then(setMember).catch(()=>setMember({}))})
+}
