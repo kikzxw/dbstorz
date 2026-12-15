@@ -36,7 +36,7 @@ const find=id=>items.find(x=>x.id===Number(id))
 function show(t,s,wide=false){modal.classList.toggle('wide',wide);heading.textContent=t;panel.innerHTML=s;msg.textContent='';if(!modal.open)modal.showModal();modal.scrollTop=0;heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"none"}],{duration:210,easing:"ease-out"})}
 const label=e=>({MD:'Markdown (.md)',DB:'SQLite (.db)',SQLite:'SQLite (.sql)',MySQL:'MySQL (.sql)',PostgreSQL:'PostgreSQL (.sql)'})[e]||e
 let chosen=new URLSearchParams(location.search).get('format')||''
-const buyButton='<button type="button" class="red buyTest" onclick="location.assign(\'/paid\')" title="Voir la simulation">Acheter</button>'
+const chooseButton=id=>'<button type="button" class="red chooseFormat" onclick="product('+id+')" title="Choisir le format">Choisir</button>'
 const lookupField=document.getElementById('lookup')
 const normalizeSearch=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 if(lookupField){
@@ -86,14 +86,14 @@ function render(){
  matches.textContent=results.length+' produit'+(results.length>1?'s':'')+(chosen?' · '+label(chosen):'')
  grid.innerHTML=results.map(x=>{
   const formats=Object.keys(x.formats)
-  return `<article><div tabindex=0 role=button onclick="product(${x.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();product(${x.id})}"><figure>${photo(x)}<span>+</span></figure><div class=row>${esc(x.name)}<div>${money(x.price)}</div></div><small>${formats.length===1?esc(label(formats[0]))+' uniquement':formats.length+' formats au choix'+(chosen?' · '+esc(label(chosen)):'')}</small></div>${buyButton}</article>`
+  return `<article><div tabindex=0 role=button onclick="product(${x.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();product(${x.id})}"><figure>${photo(x)}<span>+</span></figure><div class=row>${esc(x.name)}<div>${money(x.price)}</div></div><small>${formats.length===1?esc(label(formats[0]))+' uniquement':formats.length+' formats au choix'+(chosen?' · '+esc(label(chosen)):'')}</small></div>${chooseButton(x.id)}</article>`
  }).join('')||'<p>Aucun résultat. Essaie un autre nom ou efface les filtres.</p>'
 }
 function product(id){
  const x=find(id),formats=Object.keys(x.formats),single=formats.length===1
  const choice=single?'<p class="fixed">Format unique · '+esc(label(formats[0]))+'</p>':
  `<label>Format au choix<select id=engine>${formats.map(e=>'<option value="'+esc(e)+'" '+(chosen===e?'selected':'')+'>'+esc(label(e))+'</option>').join('')}</select></label>`
- show(x.name,photo(x)+`<h3>${money(x.price)}</h3><p>${esc(x.desc)}</p><p>${esc(x.tables.join(' · '))}</p>${choice}<button class=red id=addProduct>Ajouter au panier</button>${buyButton}`)
+ show(x.name,photo(x)+`<h3>${money(x.price)}</h3><p>${esc(x.desc)}</p><p>${esc(x.tables.join(' · '))}</p>${choice}<button class=red id=addProduct>Ajouter au panier</button>`)
  const add=document.getElementById('addProduct'),engine=document.getElementById('engine')
  const key=()=>id+':'+(single?formats[0]:engine.value)
  const update=()=>add.textContent=cart[key()]?'Déjà au panier · Voir le panier':'Ajouter au panier'
@@ -167,7 +167,7 @@ function basket(){
  }).join('')
  const cents=keys.reduce((sum,k)=>sum+Math.round(find(k.split(':')[0]).price*100),0)
  const back=lookupField?'<button class=continue onclick="modal.close()">Continuer ma sélection →</button>':'<a href="/shop">Explorer la boutique →</a>'
- show('Panier',rows+(keys.length?`<h3 class=row>Total <span>${money(cents/100)}</span></h3>${buyButton}<p>Simulation uniquement. Ton panier reste enregistré.</p>`:'<p>Ton panier est vide.</p>'+buyButton)+back)
+ show('Panier',rows+(keys.length?`<h3 class=row>Total <span>${money(cents/100)}</span></h3><button class="red" type="button" onclick="location.assign('/paid')">Payer par crypto</button>`:'<p>Ton panier est vide.</p>')+back)
  for(const button of panel.querySelectorAll('[data-remove]'))button.onclick=()=>changeQty(button.dataset.remove,-1)
 }
 async function api(action,body){

@@ -72,6 +72,10 @@ npx wrangler secret put ADMIN_PASSWORD
 4. Dans Produits, utilise Retirer pour mettre une fiche hors ligne ou la supprimer. Vérifie sa disparition dans la boutique.
 5. Contrôle les journaux Workers et les limites CPU du forfait pendant une inscription et une connexion. Un test local ne reproduit pas ces quotas. La récupération de mot de passe et la validation par e-mail ne sont pas incluses.
 
+## Paiement par cryptomonnaie
+
+La page `/paid` affiche les adresses publiques de réception BTC, ETH (réseau Ethereum) et LTC définies dans `source/achat.js`. Les adresses de réception sont publiques ; ne configure jamais une clé privée ni une phrase de récupération sur le site. Le client voit le total en euros et doit calculer son équivalent dans son portefeuille. Le Worker ne détecte pas les transactions et ne confirme pas automatiquement les commandes : vérifie chaque transfert manuellement avant toute livraison.
+
 ## Développement local
 
 Crée un fichier .dev.vars ignoré par Git avec une ligne MEMBER_PEPPER= suivie d’une valeur aléatoire de test et une ligne ADMIN_PASSWORD= suivie d’une autre valeur. Ne reprends jamais les secrets de production. Exécute `npx wrangler d1 migrations apply DB --local` puis `npm run dev`. Modifie source/, server.mjs ou members.mjs et régénère le Worker avec `npm run build`.
