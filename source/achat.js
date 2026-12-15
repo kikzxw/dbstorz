@@ -17,7 +17,7 @@ function selectServer(index){
   t.tabIndex=t===tab?0:-1
  })
  panel.setAttribute('aria-labelledby',tab.id)
- const serverName=tab.lastChild.textContent.trim()
+ const serverName=tab.querySelector('.serverName').textContent
  panel.querySelector('h2').textContent=serverName
  statusText.textContent=''
  photo.hidden=actions.hidden=!invite
