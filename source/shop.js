@@ -36,6 +36,7 @@ const find=id=>items.find(x=>x.id===Number(id))
 function show(t,s,wide=false){modal.classList.toggle('wide',wide);heading.textContent=t;panel.innerHTML=s;msg.textContent='';modal.showModal();modal.scrollTop=0;if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"none"}],{duration:210,easing:"ease-out"})}
 const label=e=>({MD:'Markdown (.md)',DB:'SQLite (.db)',SQLite:'SQLite (.sql)',MySQL:'MySQL (.sql)',PostgreSQL:'PostgreSQL (.sql)'})[e]||e
 let chosen=new URLSearchParams(location.search).get('format')||''
+const buyButton='<button type="button" class="buyDisabled" disabled title="Commandes fermées">Acheter</button>'
 let gridKey
 function render(){
  if(!document.getElementById('memberName'))return
@@ -65,14 +66,14 @@ function render(){
  matches.textContent=results.length+' produit'+(results.length>1?'s':'')+(chosen?' · '+label(chosen):'')
  grid.innerHTML=results.map(x=>{
   const formats=Object.keys(x.formats)
-  return `<article tabindex=0 role=button onclick="product(${x.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();product(${x.id})}"><figure>${photo(x)}<span>+</span></figure><div class=row>${esc(x.name)}<div>${money(x.price)}</div></div><small>${formats.length===1?esc(label(formats[0]))+' uniquement':formats.length+' formats au choix'+(chosen?' · '+esc(label(chosen)):'')}</small></article>`
+  return `<article><div tabindex=0 role=button onclick="product(${x.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();product(${x.id})}"><figure>${photo(x)}<span>+</span></figure><div class=row>${esc(x.name)}<div>${money(x.price)}</div></div><small>${formats.length===1?esc(label(formats[0]))+' uniquement':formats.length+' formats au choix'+(chosen?' · '+esc(label(chosen)):'')}</small></div>${buyButton}</article>`
  }).join('')||'<p>Aucun produit disponible.</p>'
 }
 function product(id){
  const x=find(id),formats=Object.keys(x.formats),single=formats.length===1
  const choice=single?'<p class="fixed">Format unique · '+esc(label(formats[0]))+'</p>':
  `<label>Format au choix<select id=engine>${formats.map(e=>'<option value="'+esc(e)+'" '+(chosen===e?'selected':'')+'>'+esc(label(e))+'</option>').join('')}</select></label>`
- show(x.name,photo(x)+`<h3>${money(x.price)}</h3><p>${esc(x.desc)}</p><p>${esc(x.tables.join(' · '))}</p>${choice}<button class=red id=addProduct>Ajouter au panier</button>`)
+ show(x.name,photo(x)+`<h3>${money(x.price)}</h3><p>${esc(x.desc)}</p><p>${esc(x.tables.join(' · '))}</p>${choice}<button class=red id=addProduct>Ajouter au panier</button>${buyButton}`)
  document.getElementById('addProduct').onclick=()=>changeQty(id+':'+(single?formats[0]:document.getElementById('engine').value),1)
 }
 async function memberCall(action,body){
@@ -121,7 +122,7 @@ function account(create=false,pending=''){
  }catch(e){msg.textContent=e.message}finally{button.disabled=false}
  }
 }
-function basket(){if(!user)return account();total=0;show('Panier',Object.keys(cart).map(k=>{let [id,e]=k.split(':'),x=find(id);total+=x.price;return `<p>${esc(x.name)} · ${e}</p><div class=row><button onclick="changeQty('${k}',-1)">Retirer</button>${money(x.price)}</div>`}).join('')+(Object.keys(cart).length?`<hr><h3>Total　${money(total)}</h3><p>Les commandes sont actuellement fermées. Ton panier reste enregistré.</p><a href="/shop">Voir la boutique →</a>`:'<p>Ton panier est vide.</p>'))}
+function basket(){if(!user)return account();total=0;show('Panier',Object.keys(cart).map(k=>{let [id,e]=k.split(':'),x=find(id);total+=x.price;return `<p>${esc(x.name)} · ${e}</p><div class=row><button onclick="changeQty('${k}',-1)">Retirer</button>${money(x.price)}</div>`}).join('')+(Object.keys(cart).length?`<hr><h3>Total　${money(total)}</h3>${buyButton}<p>Les commandes sont actuellement fermées. Ton panier reste enregistré.</p><a href="/shop">Voir la boutique →</a>`:'<p>Ton panier est vide.</p>'+buyButton))}
 async function api(action,body){
  let r=await fetch('/api?action='+action,action?{method:'POST',headers:{'X-Store':'admin'},body:body instanceof Blob?body:JSON.stringify(body)}:{cache:'no-store'})
  if(!r.ok)throw Error(({403:'Accès refusé ou session expirée. Rouvre Admin.',409:'Catalogue modifié ailleurs. Rouvre Admin pour actualiser.',400:'Vérifie les champs et les fichiers de données (25 Mo maximum).'})[r.status]||'Service indisponible. Réessaie.')
