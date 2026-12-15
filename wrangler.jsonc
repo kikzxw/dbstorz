@@ -4,7 +4,7 @@
   "compatibility_date": "2026-04-01",
   "workers_dev": true,
   "preview_urls": false,
-  "build": {"command":"node compile.mjs","watch_dir":["source","server.mjs","members.mjs","templates.json","catalog.json","migrations"]},
+  "build": {"command":"node compile.mjs","watch_dir":["source","server.mjs","members.mjs","admin-api.mjs","templates.json","catalog.json","migrations"]},
   "d1_databases": [
     {"binding":"DB","database_name":"dbstore-members","migrations_dir":"migrations"}
   ],

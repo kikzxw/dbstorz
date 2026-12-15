@@ -7,21 +7,22 @@ const error=(message,status=400)=>json({message},status)
 const query=(db,sql,...args)=>db.prepare(sql).bind(...args)
 const withCookie=(name,token,seconds)=>new Response('{}',{headers:{'Cache-Control':'no-store','Set-Cookie':name+'='+token+'; Path=/; Max-Age='+seconds+'; HttpOnly; Secure; SameSite=Lax'}})
 async function ensureSchema(db){
- const row=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE (type='table' AND name IN ('members','sessions','cart_items','demo_orders','attempts')) OR (type='trigger' AND name='checkout_clear')").first()
- if(row.n!==6)await db.batch(schema.map(sql=>db.prepare(sql)))
+ const row=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE (type='table' AND name IN ('members','sessions','cart_items','demo_orders','attempts','member_access','activity','order_lines')) OR (type='trigger' AND name IN ('checkout_clear','cart_insert','cart_delete','order_snapshot'))").first()
+ if(row.n!==12)await db.batch(schema.map(sql=>db.prepare(sql)))
 }
 async function allowed(req,db){
  await ensureSchema(db)
  const now=Math.floor(Date.now()/1000),bucket=Math.floor(now/600)
  const key=await sha((req.headers.get('CF-Connecting-IP')||'local')+':'+bucket)
  const result=await query(db,'INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=attempts+1 RETURNING attempts',key,600*(bucket+1)).first()
- if(result.attempts===1)await db.batch([query(db,'DELETE FROM attempts WHERE expires_at<=?',now),query(db,'DELETE FROM sessions WHERE expires_at<=?',now)])
+ if(result.attempts===1)await db.batch([db.prepare("DELETE FROM activity WHERE created_at<datetime('now','-90 days')"),query(db,'DELETE FROM attempts WHERE expires_at<=?',now),query(db,'DELETE FROM sessions WHERE expires_at<=?',now)])
  return result.attempts<=20
 }
 async function member(req,db){
  const token=req.headers.get('Cookie')?.match(/(?:^|; *)__Host-dbmember=([0-9a-f]{64})(?:;|$)/)?.[1]
  if(!token)return null
- return query(db,'SELECT m.id,m.username,s.token_hash FROM sessions s JOIN members m ON m.id=s.member_id WHERE s.token_hash=? AND s.expires_at>unixepoch()',await sha(token)).first()
+ await ensureSchema(db)
+ return query(db,"SELECT m.id,m.username,s.token_hash,coalesce(a.role,'member') role FROM sessions s JOIN members m ON m.id=s.member_id LEFT JOIN member_access a ON a.member_id=m.id WHERE s.token_hash=? AND s.expires_at>unixepoch() AND coalesce(a.suspended,0)=0",await sha(token)).first()
 }
 async function authenticate(req,env,action){
  const db=env.DB
@@ -41,12 +42,13 @@ async function authenticate(req,env,action){
  id=created.id
  }else{
  if(!row||!equal(hash,row.password_hash))return error('Identifiants incorrects.',401)
+ if(await query(db,'SELECT 1 FROM member_access WHERE member_id=? AND suspended=1',row.id).first())return error('Compte suspendu.',403)
  id=row.id
  }
  const old=await member(req,db)
  if(old)await query(db,'DELETE FROM sessions WHERE token_hash=?',old.token_hash).run()
  const token=random()
- await query(db,'INSERT INTO sessions VALUES(?,?,unixepoch()+604800)',await sha(token),id).run()
+ await db.batch([query(db,'INSERT INTO sessions VALUES(?,?,unixepoch()+604800)',await sha(token),id),logEntry(db,id,action)])
  return withCookie(sessionCookie,token,604800)
 }
 function details(items,k){
@@ -64,12 +66,13 @@ async function memberApi(req,env,u){
  const m=await member(req,db)
  if(!m)return action==='me'?json({username:'',cart:[]}):error('Connecte-toi pour continuer.',401)
  if(action==='logout'){
- await query(db,'DELETE FROM sessions WHERE token_hash=?',m.token_hash).run()
+ await db.batch([query(db,'DELETE FROM sessions WHERE token_hash=?',m.token_hash),logEntry(db,m.id,'logout')])
  return withCookie(sessionCookie,'',0)
  }
  if(action==='download'){
  const path=u.searchParams.get('file'),order=await query(db,'SELECT files FROM demo_orders WHERE member_id=? AND id=?',m.id,u.searchParams.get('order')||'').first()
  if(!order||!JSON.parse(order.files).includes(path))return error('Fichier indisponible.',403)
+ await logEntry(db,m.id,'download',path).run()
  const headers={'Content-Type':'application/octet-stream','Content-Disposition':'attachment','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
  if(Object.hasOwn(binary,path))return new Response(Uint8Array.from(atob(binary[path]),c=>c.charCodeAt(0)),{headers})
  if(Object.hasOwn(files,path)&&path.endsWith('.sql'))return new Response(files[path],{headers})
@@ -97,8 +100,9 @@ async function memberApi(req,env,u){
  const paths=lines.flatMap(x=>x.paths)
  if(paths.some(p=>p.startsWith('/media/')))return error('Les fichiers importés ne sont pas distribués en mode démo.',403)
  const id=crypto.randomUUID()
- const inserted=await query(db,'INSERT INTO demo_orders(id,member_id,total_cents,files) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM cart_items WHERE member_id=?)=? AND (SELECT COUNT(*) FROM cart_items WHERE member_id=? AND item IN (SELECT value FROM json_each(?)))=? RETURNING id',id,m.id,body.cents,JSON.stringify(paths),m.id,keys.length,m.id,JSON.stringify(keys),keys.length).first()
- if(!inserted)return error('Panier modifié.',409)
+ const snapshot=keys.map((key,i)=>({key,name:items.find(x=>x.id===Number(key.split(':')[0])).name,cents:lines[i].price}))
+ const [inserted]=await db.batch([query(db,'INSERT INTO demo_orders(id,member_id,total_cents,files) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM cart_items WHERE member_id=?)=? AND (SELECT COUNT(*) FROM cart_items WHERE member_id=? AND item IN (SELECT value FROM json_each(?)))=? RETURNING id',id,m.id,body.cents,JSON.stringify(paths),m.id,keys.length,m.id,JSON.stringify(keys),keys.length),query(db,'INSERT INTO order_lines SELECT id,? FROM demo_orders WHERE id=?',JSON.stringify(snapshot),id)])
+ if(!inserted.results.length)return error('Panier modifié.',409)
  return json({order:id})
  }
  return error('Action inconnue.',404)

@@ -26,7 +26,7 @@ ${i===2?(big?`<g fill="white" transform="translate(160 -40) skewX(-17) scale(1.6
 </g></g>`
 return `<svg viewBox="0 0 500 390" aria-hidden="true"><defs>${grad('face','6a202d 231720 08090f 170b13 610910')}${grad('edge','4c0c14 15070c 07070b 301219 06070b 13070c 710f1d')}${grad('rim','ff2038 ffb1ab 81111a ff5863 fff1ef e91c31')}</defs>
 <g class="stack">${layer(246,0)}${layer(182,1)}${layer(118,2)}</g></svg>`}
-hero.insertAdjacentHTML('beforeend',art(6))
+document.getElementById('hero')?.insertAdjacentHTML('beforeend',art(6))
 function filterBy(v){cat.value=v;render()}
 let items=[],state={}
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -35,7 +35,7 @@ const photo=x=>x.image?'<img class=cover src="'+esc(x.image)+'" alt="">':art(x.i
 const find=id=>items.find(x=>x.id===Number(id))
 function show(t,s,wide=false){modal.classList.toggle('wide',wide);heading.textContent=t;panel.innerHTML=s;msg.textContent='';modal.showModal();modal.scrollTop=0;if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{opacity:.25,transform:"translateY(7px)"},{opacity:1,transform:"none"}],{duration:210,easing:"ease-out"})}
 const label=e=>({XLSX:'Excel (.xlsx)',DB:'SQLite (.db)',SQLite:'SQLite (.sql)',MySQL:'MySQL (.sql)',PostgreSQL:'PostgreSQL (.sql)'})[e]||e
-let gridKey;function render(){
+let gridKey;function render(){if(!document.getElementById('grid'))return;
  let previous=cat.value,options=[...new Set(items.filter(x=>x.live).flatMap(x=>Object.keys(x.formats)))]
  cat.replaceChildren(new Option('Tous les formats','Tout'),...options.map(e=>new Option(label(e),e)))
  cat.value=options.includes(previous)?previous:'Tout'
@@ -118,16 +118,7 @@ async function api(action,body){
  return r.json()
 }
 async function load(){state=await api('');if(state.data)items=state.data;render()}
-async function manage(){
- try{await load()}catch(e){return show('Administration','Service indisponible.')}
- if(state.admin)return dashboard()
- show('Administration','<form id=gate><label>Mot de passe administrateur<input type=password autocomplete=current-password required minlength=20 name=pass></label><button class=red>Ouvrir le panneau</button></form>')
- gate.onsubmit=async ev=>{ev.preventDefault();try{await api('login',{pass:ev.target.pass.value});await manage()}catch(e){msg.textContent=e.message}}
-}
-function dashboard(note=''){
- show('Administration',`<div class=row><p>${items.filter(x=>x.live).length} en ligne · ${items.filter(x=>!x.live).length} brouillons</p><button onclick="logoutAdmin()">Déconnexion</button></div><div class=row><input type=search placeholder="Rechercher un produit" oninput="listProducts(this.value)" style="width:48%"><button class=red onclick="edit()">+ Ajouter un produit</button></div><div id=notice>${note}</div><div id=listing></div>`,true);listProducts('')
-}
-async function logoutAdmin(){await api('logout');modal.close();await load()}
+function dashboard(note=''){modal.close();if(window.openProducts)window.openProducts(note)}
 function listProducts(q){listing.innerHTML=items.filter(x=>x.name.toLowerCase().includes(q.toLowerCase())).map(x=>`<div class=line>${photo(x)}<div>${esc(x.name)}<small>${x.live?'En ligne':'Brouillon'} · ${Object.keys(x.formats).join(' / ')}</small></div>${money(x.price)}<button onclick="edit(${x.id})">Modifier ↗</button></div>`).join('')||'<p>Aucun produit.</p>'}
 async function save(next,note){let r=await api('save',{items:next,version:state.version});state.version=r.version;items=next;render();dashboard(note)}
 function edit(id){
@@ -181,4 +172,4 @@ function edit(id){
  await save(id===undefined?[obj,...items]:items.map(y=>y.id===id?obj:y),'Produit enregistré.')
  }catch(e){msg.textContent=e.message}finally{submit.disabled=false;submit.textContent='Enregistrer'}}
 }
-render();load().then(()=>memberCall('me').then(setMember).catch(()=>{count.textContent='0'})).catch(()=>{grid.innerHTML='<p>Catalogue indisponible. Actualise la page.</p>'})
+if(document.getElementById('grid'))load().then(()=>memberCall('me').then(setMember).catch(()=>{count.textContent='0'})).catch(()=>{grid.innerHTML='<p>Catalogue indisponible. Actualise la page.</p>'})
