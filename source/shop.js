@@ -43,7 +43,8 @@ function render(){
  count.textContent=Object.keys(cart).length
  const grid=document.getElementById('grid')
  if(!grid)return
- const q=lookup.value.trim().toLowerCase()
+ const filters=document.getElementById('filters'),matches=document.getElementById('matches')
+ const q=document.getElementById('lookup').value.trim().toLowerCase()
  const visible=items.filter(x=>x.live&&Object.keys(x.formats).length&&x.name.toLowerCase().includes(q))
  const options=[...new Set(visible.flatMap(x=>Object.keys(x.formats)))].sort()
  if(!options.includes(chosen))chosen=''
@@ -52,6 +53,7 @@ function render(){
  gridKey=key
  history.replaceState(null,'',chosen?'/shop?format='+encodeURIComponent(chosen):'/shop')
  const byFormat=e=>visible.filter(x=>!e||Object.hasOwn(x.formats,e))
+ filters.parentElement.hidden=!options.length
  filters.replaceChildren(...(options.length?['',...options]:[]).map(e=>{
   const button=document.createElement('button')
   button.innerHTML=esc(e?label(e):'Tous les formats')+' <span>'+byFormat(e).length+'</span>'
@@ -151,7 +153,7 @@ function edit(id){
  <label>Visibilité<select name=visibility><option value=draft>Brouillon</option><option value=live ${x.live?'selected':''}>En ligne</option></select></label>
  </div><div><figure id=preview>${photo(x)}</figure><div class=row><h3 id=previewName></h3><b id=previewPrice></b></div>
  <label>Image du produit · JPG, PNG ou WebP<input type=file accept="image/jpeg,image/png,image/webp" id=picture></label><button type=button id=resetPic>Image par défaut</button>
- <h3>Fichiers et formats</h3><p>25 Mo maximum par fichier. Ajoute plusieurs formats ou remplace un fichier existant. Utilise uniquement des modèles vides.</p>
+ <h3>Fichiers et formats</h3><p>25 Mo maximum par fichier. Avec un seul format, le client reçoit directement ce fichier. Avec plusieurs formats, il choisit la version. Chaque format publié crée automatiquement un filtre dans la boutique. Utilise uniquement des modèles vides.</p>
  <div id=existing>${Object.keys(x.formats).map(e=>`<label class=file><input type=checkbox checked value="${e}"> ${label(e)}</label>`).join('')}</div>
  ${Object.keys(x.formats).length?'<p>Décoche un format pour le retirer.</p>':''}
  <label class=upload>+ Ajouter des fichiers<input type=file multiple id=uploads></label>
