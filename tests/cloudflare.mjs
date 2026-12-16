@@ -103,6 +103,10 @@ try{
  assert.equal((await call('/api?action=save',adm,{items,version:''},'admin')).status,200)
  await media.put('rates/eur',JSON.stringify({fetchedAt:Date.now(),prices:{bitcoin:{eur:100000},ethereum:{eur:2500},litecoin:{eur:100}}}),{expirationTtl:300})
  assert.equal((await media.get('rates/eur','json')).prices.bitcoin.eur,100000)
+ const paymentPage=await (await call('/achat.js')).text()
+ for(const address of ['bc1q339hek3kwfhhhyxwv4vxsjr4wdz8evxguln8uq','0xBE7cc7Fe260bb5d4bDE860ce19F6E082814ABd06','ltc1quecff8jtfhllvgg495whz2wnemlyc36jjzur6p'])assert.ok(paymentPage.includes(address))
+ assert.equal((paymentPage.match(/data:image\/svg\+xml;base64,/g)||[]).length,3)
+ assert.ok(paymentPage.includes('data-copy-currency'))
  assert.deepEqual((await (await post('add',a,{item})).json()).cart,[item])
  const proof={currency:'BTC',items:[item],totalCents:900}
  assert.equal((await post('quote',a,{...proof,items:['999:CSV']})).status,409)

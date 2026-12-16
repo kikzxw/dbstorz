@@ -3,6 +3,7 @@ const currencies={
  ETH:{name:'Ethereum',network:'Ethereum mainnet · ETH natif',precision:18,confirmations:12,explorer:'https://etherscan.io/tx/'},
  LTC:{name:'Litecoin',network:'Litecoin',precision:8,confirmations:6,explorer:'https://litecoinspace.org/tx/'}
 }
+const cryptoPaymentDetails=__CRYPTO_PAYMENT_DETAILS__
 const checkout=document.getElementById('checkout')
 const escapeHtml=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const money=value=>value.toLocaleString('fr-FR',{style:'currency',currency:'EUR'})
@@ -38,11 +39,11 @@ async function requestQuote(currency){
   const result=await response.json()
   if(request!==quoteRequest)return
   if(!response.ok)throw Error(result.message||'Impossible de calculer le devis.')
+  if(result.destination!==cryptoPaymentDetails[currency].address)throw Error('Adresse de réception invalide. Contacte le support.')
   quote=result
   quoteStale=Boolean(result.stale_rate)
   const network=currencies[currency]
   checkout.querySelector('#network').textContent=network.network
-  checkout.querySelector('#destination').textContent=result.destination
   checkout.querySelector('#amountDue').textContent=result.payment_amount+' '+currency
   checkout.querySelector('#rate').textContent='1 '+currency+' = '+Number(result.rate_eur).toLocaleString('fr-FR',{maximumFractionDigits:8})+' €'
   checkout.querySelector('#confirmationInfo').textContent='Déblocage après '+network.confirmations+' confirmations réseau.'
@@ -149,11 +150,21 @@ async function loadCheckout(){
     <div class="choices" role="group" aria-label="Cryptomonnaie">
      ${Object.entries(currencies).map(([currency,coin])=>`<button type="button" data-currency="${currency}" aria-pressed="false">${currency}<small>${coin.name}</small></button>`).join('')}
     </div>
+    <div class="currency-addresses" aria-label="Adresses et QR codes de paiement">
+     ${Object.entries(currencies).map(([currency,coin])=>{
+      const payment=cryptoPaymentDetails[currency]
+      return `<article class="currency-card">
+       <h3>${currency} · ${coin.name}</h3>
+       <p>${coin.network}</p>
+       <img src="${payment.qr}" alt="QR code de l'adresse ${coin.name}" width="180" height="180">
+       <div class="address-row"><code>${escapeHtml(payment.address)}</code><button type="button" data-copy-currency="${currency}">Copier</button></div>
+       <div class="copy-status" id="copyStatus-${currency}" role="status" aria-live="polite"></div>
+      </article>`
+     }).join('')}
+    </div>
     <div id="quoteDetails" hidden>
      <p>Réseau exact : <strong id="network"></strong></p>
-     <label>2. Adresse de réception</label>
-     <div class="address-row"><code id="destination"></code><button type="button" id="copy">Copier</button></div>
-     <p class="amount-due">Montant exact à envoyer <strong id="amountDue"></strong></p>
+     <p class="amount-due">2. Montant exact à envoyer <strong id="amountDue"></strong></p>
      <p id="rate"></p><p id="confirmationInfo"></p>
      <p id="quoteStatus" role="status" aria-live="polite"></p>
      <button id="renewQuote" type="button" hidden>Renouveler le devis</button>
@@ -164,20 +175,21 @@ async function loadCheckout(){
       <p id="paymentError" role="alert" aria-live="assertive"></p>
       <button class="submit" type="submit">Envoyer le hash et suivre le paiement</button>
      </form>
-     <div id="copyStatus" role="status" aria-live="polite"></div>
     </div>
    </div>`
   checkout.querySelectorAll('[data-currency]').forEach(button=>button.onclick=()=>requestQuote(button.dataset.currency))
+  checkout.querySelectorAll('[data-copy-currency]').forEach(button=>button.onclick=async()=>{
+   const currency=button.dataset.copyCurrency
+   const status=checkout.querySelector('#copyStatus-'+currency)
+   try{
+    await navigator.clipboard.writeText(cryptoPaymentDetails[currency].address)
+    status.textContent='Adresse copiée.'
+   }catch{
+    status.textContent='Copie impossible. Sélectionne et copie l’adresse affichée.'
+   }
+  })
   checkout.querySelector('#renewQuote').onclick=()=>requestQuote(selected)
   checkout.querySelector('#paymentForm').onsubmit=submitPayment
-  checkout.querySelector('#copy').onclick=async()=>{
-   try{
-    await navigator.clipboard.writeText(quote.destination)
-    checkout.querySelector('#copyStatus').textContent='Adresse copiée.'
-   }catch{
-    checkout.querySelector('#copyStatus').textContent='Copie impossible. Sélectionne et copie l’adresse affichée.'
-   }
-  }
  }catch(error){
   showError(error instanceof Error?error.message:'Le paiement n’a pas pu être chargé.')
  }

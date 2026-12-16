@@ -78,6 +78,8 @@ La page `/paid` crée un devis à montant exact pour BTC, ETH (ETH natif sur Eth
 
 Les nouveaux fichiers de commande sont fournis depuis Workers KV après confirmation du paiement. Les commandes historiques de démonstration restent marquées comme archives sans débit. La migration `0004_crypto_orders.sql` crée le stockage des commandes crypto ; elle est appliquée par Wrangler ou lors de l’initialisation D1.
 
+La page affiche les trois adresses de réception et leurs QR codes hors ligne. Après modification d’une adresse dans `payments.mjs`, régénère les QR avec `python3 -m pip install -r requirements.txt` puis `python3 scripts/generate-crypto-qr.py`, avant de recompiler le Worker.
+
 ## Développement local
 
 Crée un fichier .dev.vars ignoré par Git avec une ligne MEMBER_PEPPER= suivie d’une valeur aléatoire de test et une ligne ADMIN_PASSWORD= suivie d’une autre valeur. Ne reprends jamais les secrets de production. Exécute `npx wrangler d1 migrations apply DB --local` puis `npm run dev`. Modifie source/, server.mjs ou members.mjs et régénère le Worker avec `npm run build`.

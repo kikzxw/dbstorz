@@ -1,6 +1,14 @@
 import fs from 'node:fs'
+import {cryptoAddresses} from './payments.mjs'
 const read=p=>fs.readFileSync(p,'utf8')
 const files=Object.fromEntries(fs.readdirSync('source').filter(x=>/\.(js|css|html|sql|svg)$/.test(x)).map(x=>['/'+x,read('source/'+x)]))
+const paymentDetails=JSON.parse(read('crypto-qr.json'))
+for(const [currency,address] of Object.entries(cryptoAddresses)){
+ if(paymentDetails[currency]?.address!==address)throw Error('Les QR crypto ne correspondent plus aux adresses de paiement. Regénère crypto-qr.json.')
+}
+if(Object.keys(paymentDetails).length!==Object.keys(cryptoAddresses).length)throw Error('Configuration des QR crypto incomplète.')
+if(!files['/achat.js'].includes('__CRYPTO_PAYMENT_DETAILS__'))throw Error('Configuration des QR crypto absente de la page de paiement.')
+files['/achat.js']=files['/achat.js'].replace('__CRYPTO_PAYMENT_DETAILS__',JSON.stringify(paymentDetails))
 fs.mkdirSync('worker',{recursive:true})
 // Keep the trigger body together when preparing individual D1 statements.
 const schema=['0001_members.sql','0002_admin.sql','0003_owner.sql','0004_crypto_orders.sql'].map(file=>read('migrations/'+file)).join('\n').trim().split(/;\s*(?=CREATE )/)

@@ -24,6 +24,15 @@ p{color:#c5c1ca;margin:12px 0 24px}
 button{color:inherit;font:inherit;cursor:pointer;border:1px solid #ffffff24;background:#17171b;border-radius:10px;padding:12px}
 button:hover,[aria-pressed=true]{border-color:#ff6575;background:#991124}
 button small{margin-top:5px;color:#e2cbd0;font-size:10px;letter-spacing:0}
+.currency-addresses{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:20px 0}
+.currency-card{min-width:0;padding:14px;background:#111115;border:1px solid #ffffff20;border-radius:12px}
+.currency-card h3{margin:0;font-size:16px}
+.currency-card p{margin:5px 0 12px;font-size:12px}
+.currency-card img{display:block;width:min(100%,180px);height:auto;margin:0 auto 12px;background:#fff;border-radius:6px}
+.currency-card .address-row{gap:5px}
+.currency-card code{padding:8px;font-size:11px}
+.currency-card button{padding:8px;font-size:12px}
+.copy-status{min-height:20px;margin-top:5px;color:#ffd2d7;font-size:12px}
 label{display:block;margin:20px 0 6px;color:#c5c1ca}
 .address-row{display:flex;align-items:stretch;gap:8px}
 code{min-width:0;flex:1;overflow-wrap:anywhere;align-content:center;padding:12px;background:#09090c;border:1px solid #ffffff20;border-radius:8px;color:#ffc6cb;font-size:13px}
@@ -35,7 +44,6 @@ code{min-width:0;flex:1;overflow-wrap:anywhere;align-content:center;padding:12px
 #paymentError:empty{display:none}
 button.submit{width:100%;margin-top:8px;background:#cf1730;border-color:#ef4255;font-weight:700}
 button:disabled{opacity:.6;cursor:wait}
-#copyStatus{min-height:22px;color:#ffd2d7;font-size:14px}
 :focus-visible{outline:2px solid #ffa5ad;outline-offset:3px}
 @media(max-width:740px){#checkout{grid-template-columns:1fr}.intro{margin:24px 0}.brand{font-size:20px}}
 @media(max-width:390px){.choices{grid-template-columns:1fr}.choices button{display:flex;justify-content:space-between;align-items:center}.choices button small{margin:0}}
